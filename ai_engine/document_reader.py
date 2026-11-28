@@ -98,4 +98,26 @@ def read_txt(file_path):
 with open(file_path, "r", encoding="utf-8") as file:
 
     with open(file_path, "r", encoding="utf-8-sig") as file:
-        
+
+
+
+        # Read text from TXT documents with error handling
+def read_txt(file_path):
+    file_path = get_file_path(file_path)
+
+    validate_file(file_path)
+
+    try:
+        with open(file_path, "r", encoding="utf-8-sig") as file:
+            text = file.read()
+
+        logger.info("TXT document read successfully: %s", file_path.name)
+        return text
+
+    except UnicodeDecodeError as error:
+        logger.error("Unable to decode TXT document: %s", file_path.name)
+        raise ValueError("TXT document contains unsupported text encoding.") from error
+
+    except OSError as error:
+        logger.error("Unable to read TXT document: %s", file_path.name)
+        raise ValueError("Unable to read the TXT document.") from error
