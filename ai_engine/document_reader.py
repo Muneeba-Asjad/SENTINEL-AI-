@@ -141,8 +141,7 @@ def read_pdf(file_path):
 
         logger.info("PDF document read successfully: %s", file_path.name)
 
-        return extracted_text
-
-    except Exception as error:
-        logger.error("PDF extraction failed: %s", file_path.name)
-        raise ValueError("Unable to extract text from PDF document.") from error
+        retextracted_text.append({
+    "page": page.number + 1,
+    "text": page.get_text()
+})
