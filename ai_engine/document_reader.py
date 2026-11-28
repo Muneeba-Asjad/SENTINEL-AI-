@@ -253,3 +253,26 @@ normalized_text = normalize_text(text)
 validate_extracted_content(normalized_text)
 
 return normalized_text
+
+# Extract basic document metadata
+def get_document_metadata(file_path):
+    file_path = get_file_path(file_path)
+
+    validate_file(file_path)
+
+    file_stats = file_path.stat()
+
+    metadata = {
+        "file_name": file_path.name,
+        "file_extension": file_path.suffix.lower(),
+        "file_size_bytes": file_stats.st_size,
+        "file_size_kb": round(file_stats.st_size / 1024, 2),
+        "last_modified": datetime.fromtimestamp(
+            file_stats.st_mtime,
+            tz=timezone.utc
+        ).isoformat()
+    }
+
+    logger.info("Document metadata extracted: %s", file_path.name)
+
+    return metadata
