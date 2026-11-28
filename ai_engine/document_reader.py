@@ -170,3 +170,26 @@ def read_pdf(file_path):
     except Exception as error:
         logger.error("PDF extraction failed: %s", file_path.name)
         raise ValueError("Unable to extract text from PDF document.") from error
+
+    # Read text from DOCX documents
+def read_docx(file_path):
+    file_path = get_file_path(file_path)
+
+    validate_file(file_path)
+
+    try:
+        document = Document(file_path)
+
+        extracted_text = []
+
+        for paragraph in document.paragraphs:
+            if paragraph.text.strip():
+                extracted_text.append(paragraph.text)
+
+        logger.info("DOCX document read successfully: %s", file_path.name)
+
+        return extracted_text
+
+    except Exception as error:
+        logger.error("DOCX extraction failed: %s", file_path.name)
+        raise ValueError("Unable to extract text from DOCX document.") from error
