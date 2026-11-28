@@ -202,4 +202,14 @@ def read_docx(file_path):
                     cell.text.strip() for cell in row.cells
                 ]
 
-                extracted_text.append(" | ".join(row_text))
+                extracted_text.append(" | ".join(row_text))# Normalize extracted document text
+def normalize_text(text):
+    if not isinstance(text, str):
+        raise TypeError("Input must be a string.")
+
+    text = text.replace("\r\n", "\n")
+    text = text.replace("\r", "\n")
+
+    lines = [line.strip() for line in text.split("\n")]
+
+    return "\n".join(line for line in lines if line)
