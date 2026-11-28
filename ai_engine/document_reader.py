@@ -14,3 +14,5 @@ import logging
 
 import fitz
 from docx import Document
+# Supported document formats
+SUPPORTED_FORMATS = [".pdf", ".docx", ".txt"]
