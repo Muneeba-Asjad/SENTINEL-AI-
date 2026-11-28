@@ -212,4 +212,29 @@ def normalize_text(text):
 
     lines = [line.strip() for line in text.split("\n")]
 
-    return "\n".join(line for line in lines if line)
+    return "\n".join(line for line in lines if line)# Unified interface for document text extraction
+def extract_text(file_path):
+    file_path = get_file_path(file_path)
+
+    validate_file(file_path)
+
+    extension = file_path.suffix.lower()
+
+    if extension == ".txt":
+        extracted_data = read_txt(file_path)
+        text = extracted_data
+
+    elif extension == ".pdf":
+        extracted_data = read_pdf(file_path)
+        text = "\n".join(
+            page["text"] for page in extracted_data
+        )
+
+    elif extension == ".docx":
+        extracted_data = read_docx(file_path)
+        text = "\n".join(extracted_data)
+
+    else:
+        raise ValueError("Unsupported document format.")
+
+    return normalize_text(text)
