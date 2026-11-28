@@ -145,3 +145,28 @@ def read_pdf(file_path):
     "page": page.number + 1,
     "text": page.get_text()
 })
+
+        # Read PDF documents safely using automatic resource handling
+def read_pdf(file_path):
+    file_path = get_file_path(file_path)
+
+    validate_file(file_path)
+
+    try:
+        extracted_text = []
+
+        with fitz.open(file_path) as pdf_document:
+
+            for page_number, page in enumerate(pdf_document, start=1):
+                extracted_text.append({
+                    "page": page_number,
+                    "text": page.get_text()
+                })
+
+        logger.info("PDF document read successfully: %s", file_path.name)
+
+        return extracted_text
+
+    except Exception as error:
+        logger.error("PDF extraction failed: %s", file_path.name)
+        raise ValueError("Unable to extract text from PDF document.") from error
