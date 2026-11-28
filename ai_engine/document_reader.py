@@ -70,3 +70,15 @@ def validate_file_size(file_path):
         raise ValueError("Document exceeds the 25 MB size limit.")
 
     return True
+# Perform all basic document validations
+def validate_file(file_path):
+    file_path = get_file_path(file_path)
+
+    validate_file_exists(file_path)
+    validate_file_format(file_path)
+    validate_file_not_empty(file_path)
+    validate_file_size(file_path)
+
+    logger.info("Document validation successful: %s", file_path.name)
+
+    return True
