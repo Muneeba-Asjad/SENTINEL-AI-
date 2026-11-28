@@ -82,3 +82,16 @@ def validate_file(file_path):
     logger.info("Document validation successful: %s", file_path.name)
 
     return True
+
+# Read text from TXT documents
+def read_txt(file_path):
+    file_path = get_file_path(file_path)
+
+    validate_file(file_path)
+
+    with open(file_path, "r", encoding="utf-8") as file:
+        text = file.read()
+
+    logger.info("TXT document read successfully: %s", file_path.name)
+
+    return text
