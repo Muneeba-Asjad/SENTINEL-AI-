@@ -28,3 +28,15 @@ logger = logging.getLogger(__name__)
 # Convert input path into a standard Path object
 def get_file_path(file_path):
     return Path(file_path)
+
+# Check whether the document exists
+def validate_file_exists(file_path):
+    file_path = get_file_path(file_path)
+
+    if not file_path.exists():
+        raise FileNotFoundError(f"Document not found: {file_path}")
+
+    if not file_path.is_file():
+        raise ValueError("Provided path is not a file.")
+
+    return True
