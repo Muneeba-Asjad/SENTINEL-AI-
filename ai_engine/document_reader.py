@@ -18,7 +18,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 import logging
 
-import fitz
+import pymupdf
 from docx import Document
 
 
@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 
 def get_file_path(file_path):
     """Convert input path into a standard Path object."""
-    return Path(file_path)
+    return Path(file_path).expanduser()
 
 
 # ============================================================
@@ -197,7 +197,7 @@ def read_pdf(file_path):
 
         extracted_text = []
 
-        with fitz.open(file_path) as pdf_document:
+        with pymupdf.open(file_path) as pdf_document:
 
             for page_number, page in enumerate(
                 pdf_document,
@@ -413,7 +413,7 @@ def get_document_metadata(file_path):
     # PDF metadata
     if file_path.suffix.lower() == ".pdf":
 
-        with fitz.open(file_path) as pdf_document:
+        with pymupdf.open(file_path) as pdf_document:
 
             metadata["page_count"] = len(pdf_document)
 
