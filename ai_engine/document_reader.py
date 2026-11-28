@@ -52,3 +52,11 @@ def validate_file_format(file_path):
         )
 
     return True
+# Check whether the document is empty
+def validate_file_not_empty(file_path):
+    file_path = get_file_path(file_path)
+
+    if file_path.stat().st_size == 0:
+        raise ValueError("Document is empty.")
+
+    return True
