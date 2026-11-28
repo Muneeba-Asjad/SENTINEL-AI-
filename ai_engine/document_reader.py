@@ -18,3 +18,10 @@ from docx import Document
 SUPPORTED_FORMATS = [".pdf", ".docx", ".txt"]
 # Maximum allowed document size: 25 MB
 MAX_FILE_SIZE = 25 * 1024 * 1024
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger(__name__)
