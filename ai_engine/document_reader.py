@@ -60,3 +60,13 @@ def validate_file_not_empty(file_path):
         raise ValueError("Document is empty.")
 
     return True
+# Check whether the document exceeds the maximum allowed size
+def validate_file_size(file_path):
+    file_path = get_file_path(file_path)
+
+    file_size = file_path.stat().st_size
+
+    if file_size > MAX_FILE_SIZE:
+        raise ValueError("Document exceeds the 25 MB size limit.")
+
+    return True
