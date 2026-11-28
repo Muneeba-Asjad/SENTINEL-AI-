@@ -249,3 +249,7 @@ def validate_extracted_content(text):
     logger.info("Extracted document content validated successfully.")
 
     return True
+normalized_text = normalize_text(text)
+validate_extracted_content(normalized_text)
+
+return normalized_text
