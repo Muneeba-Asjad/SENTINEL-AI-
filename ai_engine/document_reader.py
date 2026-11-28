@@ -40,3 +40,15 @@ def validate_file_exists(file_path):
         raise ValueError("Provided path is not a file.")
 
     return True
+
+# Check whether the document format is supported
+def validate_file_format(file_path):
+    file_path = get_file_path(file_path)
+
+    if file_path.suffix.lower() not in SUPPORTED_FORMATS:
+        raise ValueError(
+            f"Unsupported format: {file_path.suffix}. "
+            f"Supported formats: {SUPPORTED_FORMATS}"
+        )
+
+    return True
