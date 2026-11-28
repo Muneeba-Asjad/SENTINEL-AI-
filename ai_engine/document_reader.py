@@ -285,3 +285,23 @@ def get_document_metadata(file_path):
 
         metadata["paragraph_count"] = len(document.paragraphs)
         metadata["table_count"] = len(document.tables)
+        # Calculate extracted document text statistics
+def get_text_statistics(text):
+    if not isinstance(text, str):
+        raise TypeError("Input must be a string.")
+
+    words = text.split()
+    lines = text.splitlines()
+    paragraphs = [
+        paragraph for paragraph in text.split("\n\n")
+        if paragraph.strip()
+    ]
+
+    statistics = {
+        "character_count": len(text),
+        "word_count": len(words),
+        "line_count": len(lines),
+        "paragraph_count": len(paragraphs)
+    }
+
+    return statistics
