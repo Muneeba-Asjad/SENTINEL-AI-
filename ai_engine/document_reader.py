@@ -194,3 +194,12 @@ def read_docx(file_path):
         logger.error("DOCX extraction failed: %s", file_path.name)
         raise ValueError("Unable to extract text from DOCX document.") from error
     extracted_text.append(paragraph.text.strip())
+
+            # Extract text from document tables
+        for table in document.tables:
+            for row in table.rows:
+                row_text = [
+                    cell.text.strip() for cell in row.cells
+                ]
+
+                extracted_text.append(" | ".join(row_text))
