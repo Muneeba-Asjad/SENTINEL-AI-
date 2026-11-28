@@ -1,15 +1,9 @@
-from pathlib import Path
-import fitz
-from docx import Document
-SUPPORTED_FORMATS = [".pdf", ".docx", ".txt"]
-def read_txt(file_path):
-    """
-    Read text from a TXT file.
-    """
+"""
+SENTINEL AI
+AI-Based Sensitive Data Detection & Cloud Protection System
 
-    file_path = Path(file_path)
+Module: Document Reader
 
-    with open(file_path, "r", encoding="utf-8-sig") as file:
-        text = file.read()
-
-    return text
+Purpose:
+    Extract text and metadata from PDF, DOCX and TXT documents.
+"""
