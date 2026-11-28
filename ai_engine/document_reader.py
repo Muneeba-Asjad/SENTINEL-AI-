@@ -25,3 +25,6 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+# Convert input path into a standard Path object
+def get_file_path(file_path):
+    return Path(file_path)
