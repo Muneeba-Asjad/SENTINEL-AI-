@@ -238,3 +238,14 @@ def extract_text(file_path):
         raise ValueError("Unsupported document format.")
 
     return normalize_text(text)
+# Validate extracted document content
+def validate_extracted_content(text):
+    if not isinstance(text, str):
+        raise TypeError("Extracted content must be a string.")
+
+    if not text.strip():
+        raise ValueError("No readable text found in document.")
+
+    logger.info("Extracted document content validated successfully.")
+
+    return True
