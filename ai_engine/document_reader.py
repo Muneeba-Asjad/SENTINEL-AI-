@@ -276,3 +276,7 @@ def get_document_metadata(file_path):
     logger.info("Document metadata extracted: %s", file_path.name)
 
     return metadata
+    if file_path.suffix.lower() == ".pdf":
+        with fitz.open(file_path) as pdf_document:
+            metadata["page_count"] = len(pdf_document)
+            metadata["pdf_metadata"] = pdf_document.metadata
