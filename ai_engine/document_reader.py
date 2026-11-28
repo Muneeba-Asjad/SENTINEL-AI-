@@ -121,3 +121,28 @@ def read_txt(file_path):
     except OSError as error:
         logger.error("Unable to read TXT document: %s", file_path.name)
         raise ValueError("Unable to read the TXT document.") from error
+
+    
+
+    # Read text from PDF documents
+def read_pdf(file_path):
+    file_path = get_file_path(file_path)
+
+    validate_file(file_path)
+
+    try:
+        pdf_document = fitz.open(file_path)
+        extracted_text = []
+
+        for page in pdf_document:
+            extracted_text.append(page.get_text())
+
+        pdf_document.close()
+
+        logger.info("PDF document read successfully: %s", file_path.name)
+
+        return extracted_text
+
+    except Exception as error:
+        logger.error("PDF extraction failed: %s", file_path.name)
+        raise ValueError("Unable to extract text from PDF document.") from error
