@@ -280,3 +280,8 @@ def get_document_metadata(file_path):
         with fitz.open(file_path) as pdf_document:
             metadata["page_count"] = len(pdf_document)
             metadata["pdf_metadata"] = pdf_document.metadata
+                elif file_path.suffix.lower() == ".docx":
+        document = Document(file_path)
+
+        metadata["paragraph_count"] = len(document.paragraphs)
+        metadata["table_count"] = len(document.tables)
