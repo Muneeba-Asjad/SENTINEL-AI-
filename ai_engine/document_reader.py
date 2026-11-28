@@ -16,3 +16,5 @@ import fitz
 from docx import Document
 # Supported document formats
 SUPPORTED_FORMATS = [".pdf", ".docx", ".txt"]
+# Maximum allowed document size: 25 MB
+MAX_FILE_SIZE = 25 * 1024 * 1024
