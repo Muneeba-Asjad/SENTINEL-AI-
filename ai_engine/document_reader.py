@@ -95,3 +95,7 @@ def read_txt(file_path):
     logger.info("TXT document read successfully: %s", file_path.name)
 
     return text
+with open(file_path, "r", encoding="utf-8") as file:
+
+    with open(file_path, "r", encoding="utf-8-sig") as file:
+        
