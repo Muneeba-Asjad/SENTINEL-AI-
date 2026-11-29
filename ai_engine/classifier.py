@@ -8,3 +8,28 @@ CLASSIFIER_CONFIG = {
     "remove_duplicate_findings": True,
     "supported_language": "en"
 }
+
+# Sensitive Information Categories
+SENSITIVE_CATEGORIES = {
+    "Personal Identifiable Information": [
+        "CNIC",
+        "Date of Birth",
+        "IP Address"
+    ],
+    "Contact Information": [
+        "Email",
+        "Phone Number",
+        "Address"
+    ],
+    "Financial Information": [
+        "Credit Card",
+        "Bank Account"
+    ],
+    "Credentials and Secrets": [
+        "Password",
+        "API Key"
+    ],
+    "Confidential Information": [
+        "Confidential Data"
+    ]
+}
