@@ -4,7 +4,10 @@ import ipaddress
 from datetime import datetime
 
 
-# Classifier configuration
+# ============================================================
+# 1. CLASSIFIER CONFIGURATION
+# ============================================================
+
 CLASSIFIER_CONFIG = {
     "min_risk_score": 0,
     "max_risk_score": 100,
@@ -15,7 +18,10 @@ CLASSIFIER_CONFIG = {
 }
 
 
-# Sensitive information categories
+# ============================================================
+# 2. SENSITIVE DATA CATEGORIES
+# ============================================================
+
 SENSITIVE_CATEGORIES = {
     "Personal Identifiable Information": [
         "CNIC",
@@ -40,9 +46,11 @@ SENSITIVE_CATEGORIES = {
 }
 
 
-# Sensitive information detection patterns
-SENSITIVE_PATTERNS = {
+# ============================================================
+# 3. DETECTION PATTERNS
+# ============================================================
 
+SENSITIVE_PATTERNS = {
     "CNIC": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)\d{5}-\d{7}-\d(?!\d)"
@@ -50,7 +58,7 @@ SENSITIVE_PATTERNS = {
 
     "Email": {
         "category": "Contact Information",
-        "pattern": r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9._%+-])"
+        "pattern": r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
     },
 
     "Phone Number": {
@@ -65,28 +73,17 @@ SENSITIVE_PATTERNS = {
 
     "Bank Account": {
         "category": "Financial Information",
-        "pattern": r"(?i)\b(?:(?:bank\s+account|account\s+number|account\s+no\.?)\s*[:#=-]?\s*(?P<value>\d(?:[\s-]?\d){9,19})|(?P<iban>PK\d{2}[A-Z]{4}\d{16}))\b"
+        "pattern": r"\bPK\d{2}[A-Z]{4}\d{16}\b|(?i)(?:account number|bank account)\s*[:= -]?\s*\d{8,20}"
     },
 
     "Password": {
         "category": "Credentials and Secrets",
-        "pattern": r"""(?i)\b(?:password|passwd|pwd|db_password|user_password|admin_password)\b\s*[:=]\s*(?:"([^"]+)"|'([^']+)'|([^\s,;]+))"""
+        "pattern": r"(?i)(?:password|passwd|pwd)\s*[:=]\s*[\"']?([^\s\"']{4,})"
     },
 
     "API Key": {
         "category": "Credentials and Secrets",
-        "pattern": r"""(?ix)
-        \b(?:
-            (?:api[_-]?key|secret[_-]?key|access[_-]?token|
-               aws_secret_access_key|aws_access_key_id)
-            \b\s*[:=]\s*["']?(?P<assigned>[A-Za-z0-9_./+=-]{8,})
-            |
-            (?P<aws>AKIA[0-9A-Z]{16})
-            |
-            (?P<github>gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255})
-            |
-            bearer\s+(?P<bearer>[A-Za-z0-9._~+/=-]{12,})
-        )"""
+        "pattern": r"(?i)(?:api[_ -]?key|access[_ -]?token|secret[_ -]?key|token)\s*[:=]\s*[\"']?([A-Za-z0-9_\-./+=]{8,})|(?<![A-Z0-9])AKIA[0-9A-Z]{16}(?![A-Z0-9])"
     },
 
     "IPv4 Address": {
@@ -94,19 +91,22 @@ SENSITIVE_PATTERNS = {
         "pattern": r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])"
     },
 
-    "Confidential Data": {
-        "category": "Confidential Information",
-        "pattern": r"(?i)\b(?:strictly\s+confidential|highly\s+confidential|confidential|internal\s+use\s+only|restricted|classified|do\s+not\s+distribute|private\s+document)\b"
-    },
-
     "Date of Birth": {
         "category": "Personal Identifiable Information",
-        "pattern": r"(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)"
+        "pattern": r"(?<!\d)(?:\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}[/-]\d{1,2}[/-]\d{1,2})(?!\d)"
+    },
+
+    "Confidential Data": {
+        "category": "Confidential Information",
+        "pattern": r"(?i)\b(?:CONFIDENTIAL|INTERNAL USE ONLY|STRICTLY CONFIDENTIAL|TOP SECRET|PRIVATE INFORMATION)\b"
     }
 }
 
 
-# Risk scores
+# ============================================================
+# 4. RISK SCORES
+# ============================================================
+
 RISK_LEVELS = {
     "CNIC": 90,
     "Credit Card": 95,
@@ -116,199 +116,160 @@ RISK_LEVELS = {
     "Email": 45,
     "Phone Number": 50,
     "IPv4 Address": 60,
-    "Confidential Data": 85,
-    "Date of Birth": 70
+    "Date of Birth": 70,
+    "Confidential Data": 85
 }
 
 
-# Validate classifier configuration
+# ============================================================
+# 5. CONFIGURATION VALIDATION
+# ============================================================
+
 def validate_classifier_configuration():
 
-    errors = []
-    defined_categories = set(SENSITIVE_CATEGORIES.keys())
+    if not isinstance(CLASSIFIER_CONFIG["min_risk_score"], int):
+        raise ValueError("Minimum risk score must be an integer.")
 
-    for label, details in SENSITIVE_PATTERNS.items():
+    if not isinstance(CLASSIFIER_CONFIG["max_risk_score"], int):
+        raise ValueError("Maximum risk score must be an integer.")
 
-        category = details.get("category")
+    if CLASSIFIER_CONFIG["min_risk_score"] < 0:
+        raise ValueError("Minimum risk score cannot be negative.")
 
-        if category not in defined_categories:
-            errors.append(
-                f"{label}: Undefined category '{category}'"
-            )
+    if CLASSIFIER_CONFIG["max_risk_score"] > 100:
+        raise ValueError("Maximum risk score cannot exceed 100.")
 
-        elif label not in SENSITIVE_CATEGORIES[category]:
-            errors.append(
-                f"{label}: Not registered in category '{category}'"
-            )
+    if CLASSIFIER_CONFIG["min_risk_score"] > CLASSIFIER_CONFIG["max_risk_score"]:
+        raise ValueError("Minimum risk score cannot exceed maximum risk score.")
 
-        if "pattern" not in details:
-            errors.append(
-                f"{label}: Missing detection pattern"
-            )
+    registered_types = {
+        data_type
+        for category in SENSITIVE_CATEGORIES.values()
+        for data_type in category
+    }
 
-    for category, labels in SENSITIVE_CATEGORIES.items():
+    pattern_types = set(SENSITIVE_PATTERNS.keys())
 
-        for label in labels:
+    missing_patterns = registered_types - pattern_types
 
-            if label not in SENSITIVE_PATTERNS:
-                errors.append(
-                    f"{label}: Registered in '{category}' "
-                    "but no detection pattern exists"
-                )
-
-    if errors:
+    if missing_patterns:
         raise ValueError(
-            "Classifier configuration validation failed:\n"
-            + "\n".join(errors)
+            f"Missing detection patterns: {missing_patterns}"
         )
 
     return True
 
 
-# Compile detection patterns
+# ============================================================
+# 6. COMPILE DETECTION PATTERNS
+# ============================================================
+
 def compile_detection_patterns():
 
-    compiled_patterns = {}
+    compiled = {}
 
-    for label, details in SENSITIVE_PATTERNS.items():
+    for data_type, details in SENSITIVE_PATTERNS.items():
 
         try:
-            compiled_patterns[label] = re.compile(
-                details["pattern"]
-            )
+            compiled[data_type] = re.compile(details["pattern"])
 
         except re.error as error:
             raise ValueError(
-                f"Invalid detection pattern for {label}: {error}"
-            ) from error
+                f"Invalid regex pattern for {data_type}: {error}"
+            )
 
-    return compiled_patterns
+    return compiled
 
 
-validate_classifier_configuration()
 COMPILED_PATTERNS = compile_detection_patterns()
 
 
-# Unified pattern matching engine
-def find_sensitive_matches(text):
+# ============================================================
+# 7. CREDIT CARD VALIDATION - LUHN ALGORITHM
+# ============================================================
 
-    if not isinstance(text, str):
-        raise TypeError("Input must be a string.")
+def is_valid_credit_card(value):
 
-    for label, compiled_pattern in COMPILED_PATTERNS.items():
-
-        for match in compiled_pattern.finditer(text):
-            yield label, match
-
-
-# Credit card validation
-def is_valid_credit_card(number):
-
-    if re.fullmatch(r"\d{5}-\d{7}-\d", number):
-        return False
-
-    digits = re.sub(r"\D", "", number)
+    digits = re.sub(r"\D", "", value)
 
     if not 13 <= len(digits) <= 19:
         return False
 
     total = 0
+    reverse_digits = digits[::-1]
 
-    for index, digit in enumerate(digits[::-1]):
+    for index, digit in enumerate(reverse_digits):
 
-        value = int(digit)
+        number = int(digit)
 
         if index % 2 == 1:
-            value *= 2
+            number *= 2
 
-            if value > 9:
-                value -= 9
+            if number > 9:
+                number -= 9
 
-        total += value
+        total += number
 
     return total % 10 == 0
 
 
-# Pakistan IBAN validation
-def is_valid_iban(iban):
+# ============================================================
+# 8. BANK ACCOUNT VALIDATION
+# ============================================================
 
-    iban = re.sub(r"\s+", "", iban).upper()
+def is_valid_bank_account(value):
 
-    if not re.fullmatch(r"PK\d{2}[A-Z]{4}\d{16}", iban):
-        return False
+    cleaned = re.sub(r"[\s-]", "", value).upper()
 
-    rearranged = iban[4:] + iban[:4]
-    converted = ""
+    if cleaned.startswith("PK"):
 
-    for character in rearranged:
+        if not re.fullmatch(r"PK\d{2}[A-Z]{4}\d{16}", cleaned):
+            return False
 
-        if character.isalpha():
-            converted += str(ord(character) - 55)
-        else:
-            converted += character
+        rearranged = cleaned[4:] + cleaned[:4]
 
-    remainder = 0
+        converted = ""
 
-    for digit in converted:
-        remainder = (remainder * 10 + int(digit)) % 97
+        for character in rearranged:
+            if character.isalpha():
+                converted += str(ord(character) - 55)
+            else:
+                converted += character
 
-    return remainder == 1
+        remainder = 0
 
+        for digit in converted:
+            remainder = (remainder * 10 + int(digit)) % 97
 
-# Bank account validation
-def is_valid_bank_account(value, iban=None):
+        return remainder == 1
 
-    if iban:
-        return is_valid_iban(iban)
-
-    digits = re.sub(r"\D", "", value)
-
-    return 10 <= len(digits) <= 20
+    return 8 <= len(cleaned) <= 20 and cleaned.isdigit()
 
 
-# IPv4 validation
-def is_valid_ipv4(address):
+# ============================================================
+# 9. DATE VALIDATION
+# ============================================================
 
-    try:
-        ipaddress.IPv4Address(address)
-        return True
-
-    except ipaddress.AddressValueError:
-        return False
-
-
-# Identify IP address type
-def get_ip_type(address):
-
-    ip = ipaddress.IPv4Address(address)
-
-    if ip.is_loopback:
-        return "Loopback"
-
-    if ip.is_private:
-        return "Private"
-
-    if ip.is_global:
-        return "Public"
-
-    return "Reserved or Special Purpose"
-
-
-# Date validation
-def is_valid_date(date_string):
+def is_valid_date(value):
 
     formats = [
         "%d/%m/%Y",
         "%d-%m-%Y",
-        "%m/%d/%Y",
-        "%m-%d-%Y",
+        "%Y/%m/%d",
         "%Y-%m-%d"
     ]
 
     for date_format in formats:
 
         try:
-            datetime.strptime(date_string, date_format)
+            parsed_date = datetime.strptime(value, date_format)
+
+            if parsed_date.year < 1900:
+                return False
+
+            if parsed_date.date() > datetime.now().date():
+                return False
+
             return True
 
         except ValueError:
@@ -317,366 +278,437 @@ def is_valid_date(date_string):
     return False
 
 
-# Password extraction
-def extract_password(match):
+# ============================================================
+# 10. IPV4 VALIDATION
+# ============================================================
 
-    for group in match.groups():
+def get_ip_type(value):
 
-        if group is not None:
-            return group
+    try:
+        ip = ipaddress.ip_address(value)
 
-    return None
+        if ip.is_private:
+            return "Private"
+
+        if ip.is_loopback:
+            return "Loopback"
+
+        if ip.is_global:
+            return "Public"
+
+        return "Reserved"
+
+    except ValueError:
+        return None
 
 
-# API key extraction
-def extract_api_key(match):
+# ============================================================
+# 11. FINDING VALIDATION
+# ============================================================
 
-    for group_name in ["assigned", "aws", "github", "bearer"]:
+def validate_finding(data_type, value):
 
-        value = match.group(group_name)
+    if data_type == "Credit Card":
+        return is_valid_credit_card(value)
 
-        if value is not None:
-            return value
+    if data_type == "Bank Account":
+        return is_valid_bank_account(value)
 
-    return None
+    if data_type == "Date of Birth":
+        return is_valid_date(value)
+
+    if data_type == "IPv4 Address":
+        return get_ip_type(value) is not None
+
+    if data_type == "CNIC":
+        return bool(
+            re.fullmatch(r"\d{5}-\d{7}-\d", value)
+        )
+
+    return bool(value.strip())
 
 
-# Risk severity
-def get_risk_level(score):
+# ============================================================
+# 12. EXTRACT MATCHED VALUE
+# ============================================================
 
-    if score >= 80:
-        return "Critical"
+def extract_finding_value(data_type, match):
 
-    if score >= 60:
+    if data_type in ["Password", "API Key"]:
+
+        if match.lastindex:
+            value = match.group(1)
+
+            if value:
+                return value, match.start(1), match.end(1)
+
+        value = match.group(0)
+
+        if data_type == "API Key" and value.upper().startswith("AKIA"):
+            return value, match.start(), match.end()
+
+    if data_type == "Bank Account":
+
+        value = match.group(0)
+
+        if ":" in value or "=" in value:
+            value = re.split(r"[:=]", value, maxsplit=1)[-1].strip()
+
+            start = match.end() - len(value)
+            return value, start, start + len(value)
+
+    return match.group(0), match.start(), match.end()
+
+
+# ============================================================
+# 13. POSITION TRACKING
+# ============================================================
+
+def get_text_position(text, index):
+
+    line = text.count("\n", 0, index) + 1
+
+    last_newline = text.rfind("\n", 0, index)
+
+    column = index - last_newline
+
+    return line, column
+
+
+def add_position_details(finding, text):
+
+    start_line, start_column = get_text_position(
+        text, finding["start"]
+    )
+
+    end_line, end_column = get_text_position(
+        text, finding["end"]
+    )
+
+    finding.update({
+        "line": start_line,
+        "column": start_column,
+        "end_line": end_line,
+        "end_column": end_column
+    })
+
+    return finding
+
+
+# ============================================================
+# 14. CONFIDENCE SCORING - NEW FEATURE
+# ============================================================
+
+def calculate_confidence(data_type, value, text=""):
+
+    confidence_scores = {
+        "CNIC": 0.99,
+        "Email": 0.99,
+        "Phone Number": 0.97,
+        "Credit Card": 0.99,
+        "Bank Account": 0.96,
+        "Password": 0.95,
+        "API Key": 0.96,
+        "IPv4 Address": 0.99,
+        "Date of Birth": 0.85,
+        "Confidential Data": 0.85
+    }
+
+    confidence = confidence_scores.get(data_type, 0.80)
+
+    context_keywords = {
+        "CNIC": ["cnic", "identity number"],
+        "Date of Birth": ["dob", "date of birth", "birth date"],
+        "Password": ["password", "passwd", "pwd"],
+        "API Key": ["api_key", "api key", "token", "secret"],
+        "Bank Account": ["account number", "iban", "bank account"],
+        "Credit Card": ["credit card", "card number"],
+        "Email": ["email", "e-mail"],
+        "Phone Number": ["phone", "mobile", "contact"]
+    }
+
+    # Check the nearby text rather than the entire document.
+    value_position = text.find(value)
+
+    if value_position != -1:
+
+        context = text[
+            max(0, value_position - 60):
+            min(len(text), value_position + len(value) + 30)
+        ].lower()
+
+        keywords = context_keywords.get(data_type, [])
+
+        if any(keyword in context for keyword in keywords):
+            confidence += 0.02
+
+    return round(min(confidence, 0.99), 2)
+
+
+def get_confidence_level(confidence):
+
+    if confidence >= 0.95:
+        return "Very High"
+
+    elif confidence >= 0.85:
         return "High"
 
-    if score >= 40:
+    elif confidence >= 0.70:
         return "Medium"
 
-    if score > 0:
-        return "Low"
-
-    return "None"
+    return "Low"
 
 
-# Extract finding value and positions
-def extract_finding_value(label, match):
+# ============================================================
+# 15. BUILD FINDING
+# ============================================================
 
-    value = match.group()
-    start = match.start()
-    end = match.end()
+def build_finding(data_type, value, start, end, text):
 
-    if label == "Bank Account":
+    category = SENSITIVE_PATTERNS[data_type]["category"]
 
-        if match.group("value") is not None:
-            value = match.group("value")
-            start, end = match.span("value")
-
-        elif match.group("iban") is not None:
-            value = match.group("iban")
-            start, end = match.span("iban")
-
-    elif label == "Password":
-
-        value = extract_password(match)
-
-        if value is None:
-            return None
-
-        start = match.start() + match.group().rfind(value)
-        end = start + len(value)
-
-    elif label == "API Key":
-
-        value = extract_api_key(match)
-
-        if value is None:
-            return None
-
-        start = match.start() + match.group().rfind(value)
-        end = start + len(value)
-
-    return {
+    finding = {
+        "type": data_type,
+        "category": category,
         "value": value,
         "start": start,
         "end": end
     }
 
-
-# Validate finding
-def validate_finding(label, value, match):
-
-    if label == "Credit Card":
-        return is_valid_credit_card(value)
-
-    if label == "Bank Account":
-        return is_valid_bank_account(
-            value,
-            iban=match.group("iban")
-        )
-
-    if label == "IPv4 Address":
-        return is_valid_ipv4(value)
-
-    if label == "Date of Birth":
-        return is_valid_date(value)
-
-    return True
-
-
-# Calculate line and column
-def get_text_position(text, character_index):
-
-    if not isinstance(text, str):
-        raise TypeError("Text must be a string.")
-
-    if not isinstance(character_index, int):
-        raise TypeError("Character index must be an integer.")
-
-    if not 0 <= character_index <= len(text):
-        raise ValueError("Character index is outside the text.")
-
-    line_number = text.count("\n", 0, character_index) + 1
-    last_newline = text.rfind("\n", 0, character_index)
-    column_number = character_index - last_newline
-
-    return {
-        "line": line_number,
-        "column": column_number
-    }
-
-
-# Add location information
-def add_position_details(text, finding):
-
-    start_position = get_text_position(
-        text,
-        finding["start"]
-    )
-
-    end_position = get_text_position(
-        text,
-        finding["end"]
-    )
-
-    finding["line"] = start_position["line"]
-    finding["column"] = start_position["column"]
-    finding["end_line"] = end_position["line"]
-    finding["end_column"] = end_position["column"]
-
-    return finding
-
-
-# Build finding
-def build_finding(label, details, extracted, text):
-
-    finding = {
-        "type": label,
-        "category": details["category"],
-        "value": extracted["value"]
-    }
-
     if CLASSIFIER_CONFIG["enable_position_tracking"]:
-
-        finding["start"] = extracted["start"]
-        finding["end"] = extracted["end"]
-
-        add_position_details(text, finding)
+        add_position_details(finding, text)
 
     if CLASSIFIER_CONFIG["enable_confidence_scores"]:
-        finding["confidence"] = 0.95
 
-    if label == "IPv4 Address":
-        finding["ip_type"] = get_ip_type(extracted["value"])
+        confidence = calculate_confidence(
+            data_type,
+            value,
+            text
+        )
+
+        finding["confidence"] = confidence
+
+        finding["confidence_level"] = get_confidence_level(
+            confidence
+        )
+
+    if data_type == "IPv4 Address":
+        finding["ip_type"] = get_ip_type(value)
 
     return finding
 
 
-# Improved duplicate finding removal
+# ============================================================
+# 16. UNIFIED MATCHING ENGINE
+# ============================================================
+
+def find_sensitive_matches(text):
+
+    findings = []
+
+    for data_type, compiled_pattern in COMPILED_PATTERNS.items():
+
+        for match in compiled_pattern.finditer(text):
+
+            value, start, end = extract_finding_value(
+                data_type,
+                match
+            )
+
+            if not validate_finding(data_type, value):
+                continue
+
+            finding = build_finding(
+                data_type,
+                value,
+                start,
+                end,
+                text
+            )
+
+            findings.append(finding)
+
+    return findings
+
+
+# ============================================================
+# 17. DUPLICATE FINDING REMOVAL
+# ============================================================
+
 def remove_duplicate_findings(findings):
 
-    unique_findings = []
-    position_index = {}
+    unique_findings = {}
 
     for finding in findings:
 
-        start = finding.get("start")
-        end = finding.get("end")
+        key = (
+            finding["type"],
+            finding["start"],
+            finding["end"]
+        )
 
-        # Use position and type as the duplicate identity
-        if start is not None and end is not None:
+        if key not in unique_findings:
 
-            key = (
-                finding["type"],
-                start,
-                end
-            )
+            unique_findings[key] = finding
 
         else:
-            key = (
-                finding["type"],
-                finding["value"]
-            )
 
-        if key in position_index:
+            existing = unique_findings[key]
 
-            existing = unique_findings[
-                position_index[key]
-            ]
+            if finding.get("confidence", 0) > existing.get("confidence", 0):
+                unique_findings[key] = finding
 
-            # Keep the higher confidence if duplicate scores differ
-            existing["confidence"] = max(
-                existing.get("confidence", 0),
-                finding.get("confidence", 0)
-            )
-
-            continue
-
-        position_index[key] = len(unique_findings)
-        unique_findings.append(finding.copy())
-
-    return unique_findings
+    return list(unique_findings.values())
 
 
-# Identify overlapping findings
+# ============================================================
+# 18. OVERLAPPING FINDINGS
+# ============================================================
+
 def find_overlapping_findings(findings):
 
-    overlaps = []
+    sorted_findings = sorted(
+        findings,
+        key=lambda item: item["start"]
+    )
 
-    positioned = [
-        finding for finding in findings
-        if finding.get("start") is not None
-        and finding.get("end") is not None
-    ]
+    overlapping = []
 
-    positioned.sort(key=lambda item: item["start"])
+    for index, first in enumerate(sorted_findings):
 
-    for index in range(len(positioned) - 1):
+        for second in sorted_findings[index + 1:]:
 
-        current = positioned[index]
-        next_finding = positioned[index + 1]
+            if second["start"] >= first["end"]:
+                break
 
-        if next_finding["start"] < current["end"]:
-
-            overlaps.append({
-                "first_type": current["type"],
-                "second_type": next_finding["type"],
-                "first_value": current["value"],
-                "second_value": next_finding["value"]
+            overlapping.append({
+                "first_type": first["type"],
+                "second_type": second["type"],
+                "first_value": first["value"],
+                "second_value": second["value"]
             })
 
-    return overlaps
+    return overlapping
 
 
-# Main classification function
+# ============================================================
+# 19. CLASSIFY TEXT
+# ============================================================
+
 def classify_text(text):
 
     if not isinstance(text, str):
         raise TypeError("Input must be a string.")
 
-    findings = []
+    if not text.strip():
+        return []
 
-    for label, match in find_sensitive_matches(text):
-
-        details = SENSITIVE_PATTERNS[label]
-
-        extracted = extract_finding_value(label, match)
-
-        if extracted is None:
-            continue
-
-        if not validate_finding(
-            label,
-            extracted["value"],
-            match
-        ):
-            continue
-
-        findings.append(
-            build_finding(
-                label,
-                details,
-                extracted,
-                text
-            )
-        )
+    findings = find_sensitive_matches(text)
 
     if CLASSIFIER_CONFIG["remove_duplicate_findings"]:
         findings = remove_duplicate_findings(findings)
 
-    if CLASSIFIER_CONFIG["enable_position_tracking"]:
-        findings.sort(key=lambda item: item["start"])
+    findings.sort(key=lambda item: item["start"])
 
     return findings
 
 
-# Calculate risk
-def calculate_risk(findings):
+# ============================================================
+# 20. INDIVIDUAL RISK ASSESSMENT
+# ============================================================
 
-    if not isinstance(findings, list):
-        raise TypeError("Findings must be provided as a list.")
+def get_risk_level(score):
+
+    if score >= 90:
+        return "Critical"
+
+    elif score >= 70:
+        return "High"
+
+    elif score >= 40:
+        return "Medium"
+
+    return "Low"
+
+
+def calculate_risk(findings):
 
     risk_results = []
 
     for finding in findings:
 
-        result = finding.copy()
+        data_type = finding["type"]
 
-        score = RISK_LEVELS.get(
-            result["type"],
-            30
-        )
+        risk_score = RISK_LEVELS.get(data_type, 30)
 
-        result["risk_score"] = score
-        result["risk_level"] = get_risk_level(score)
-
-        risk_results.append(result)
+        risk_results.append({
+            **finding,
+            "risk_score": risk_score,
+            "risk_level": get_risk_level(risk_score)
+        })
 
     return risk_results
 
 
-# Calculate document risk
+# ============================================================
+# 21. DOCUMENT RISK CALCULATION
+# ============================================================
+
 def calculate_document_risk(risk_results):
 
     if not risk_results:
+
         return {
             "risk_score": 0,
-            "risk_level": "None",
+            "risk_level": "Low",
             "total_findings": 0
         }
 
-    scores = [
-        item.get("risk_score", 0)
-        for item in risk_results
-    ]
+    total_risk = sum(
+        finding["risk_score"]
+        for finding in risk_results
+    )
 
-    average_score = round(sum(scores) / len(scores))
+    average_risk = round(
+        total_risk / len(risk_results)
+    )
 
     return {
-        "risk_score": average_score,
-        "risk_level": get_risk_level(average_score),
+        "risk_score": average_risk,
+        "risk_level": get_risk_level(average_risk),
         "total_findings": len(risk_results)
     }
 
 
-# Category statistics
+# ============================================================
+# 22. CATEGORY SUMMARY
+# ============================================================
+
 def get_category_summary(findings):
 
-    summary = {}
+    summary = {
+        category: 0
+        for category in SENSITIVE_CATEGORIES
+    }
 
     for finding in findings:
 
         category = finding["category"]
 
-        summary[category] = summary.get(category, 0) + 1
+        if category in summary:
+            summary[category] += 1
 
     return summary
 
 
-# Complete classification summary
+# ============================================================
+# 23. COMPLETE CLASSIFICATION SUMMARY
+# ============================================================
+
 def get_classification_summary(text):
 
     findings = classify_text(text)
+
     risk_results = calculate_risk(findings)
 
     return {
@@ -687,49 +719,57 @@ def get_classification_summary(text):
     }
 
 
-# Test classifier
+# ============================================================
+# 24. TESTING
+# ============================================================
+
 if __name__ == "__main__":
 
-    sample_text = """SENTINEL AI TEST DOCUMENT
+    print("Configuration Valid:", validate_classifier_configuration())
 
-CNIC: 35202-1234567-1
-Email: test.user123@gmail.com
-Email Again: test.user123@gmail.com
-Phone: 03001234567
+    sample_text = """
+    Name: Test User
+    CNIC: 35202-1234567-1
+    Email: test.user123@gmail.com
+    Email Again: test.user123@gmail.com
+    Phone: 03001234567
+    Password: MySecret123
+    API Key: demo_api_key_123456789
+    Private IP: 192.168.1.10
+    Public IP: 8.8.8.8
+    DOB: 15/08/2004
+    CONFIDENTIAL
+    INTERNAL USE ONLY
+    """
 
-Password: MySecret123
-API_KEY: demo_api_key_123456789
+    print("\nSENTINEL AI - CONFIDENCE SCORING TEST")
+    print("=" * 55)
 
-Private IP: 192.168.1.10
-Public IP: 8.8.8.8
-
-DOB: 15/08/2004
-
-Document Status: CONFIDENTIAL
-INTERNAL USE ONLY
-"""
-
-    print("Configuration Valid:",
-          validate_classifier_configuration())
-
-    results = get_classification_summary(sample_text)
-
-    print("\nSENTINEL AI - DUPLICATE DETECTION TEST")
-    print("=" * 50)
+    summary = get_classification_summary(sample_text)
 
     print("\nDetected Findings:")
 
-    for finding in results["findings"]:
+    for finding in summary["findings"]:
         print(finding)
 
     print("\nTotal Findings:")
-    print(len(results["findings"]))
+    print(len(summary["findings"]))
 
     print("\nOverlapping Findings:")
-    print(results["overlapping_findings"])
+    print(summary["overlapping_findings"])
 
     print("\nDocument Risk:")
-    print(results["document_risk"])
+    print(summary["document_risk"])
 
     print("\nCategory Summary:")
-    print(results["category_summary"])
+    print(summary["category_summary"])
+
+    print("\nConfidence Summary:")
+
+    for finding in summary["findings"]:
+        print(
+            finding["type"],
+            "->",
+            finding.get("confidence"),
+            finding.get("confidence_level")
+        )
