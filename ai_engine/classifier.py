@@ -1,7 +1,11 @@
 
 import re
 
-# Classifier Configuration
+
+# ==========================================
+# 1. CLASSIFIER CONFIGURATION
+# ==========================================
+
 CLASSIFIER_CONFIG = {
     "min_risk_score": 0,
     "max_risk_score": 100,
@@ -11,7 +15,11 @@ CLASSIFIER_CONFIG = {
     "supported_language": "en"
 }
 
-# Sensitive Information Categories
+
+# ==========================================
+# 2. SENSITIVE INFORMATION CATEGORIES
+# ==========================================
+
 SENSITIVE_CATEGORIES = {
     "Personal Identifiable Information": [
         "CNIC",
@@ -36,39 +44,54 @@ SENSITIVE_CATEGORIES = {
     ]
 }
 
-# Sensitive Information Detection Patterns
+
+# ==========================================
+# 3. SENSITIVE INFORMATION DETECTION PATTERNS
+# ==========================================
+
 SENSITIVE_PATTERNS = {
+
     "CNIC": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)\d{5}-\d{7}-\d(?!\d)"
     },
+
     "Email": {
         "category": "Contact Information",
         "pattern": r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9._%+-])"
     },
+
     "Phone Number": {
         "category": "Contact Information",
         "pattern": r"(?<!\d)(?:\+92|0092|0)?3\d{2}[- ]?\d{7}(?!\d)"
     },
+
     "Credit Card": {
         "category": "Financial Information",
         "pattern": r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"
     },
+
     "Password": {
         "category": "Credentials and Secrets",
         "pattern": r"(?i)\b(?:password|passwd|pwd)\s*[:=]\s*[^\s,;]+"
     },
+
     "API Key": {
         "category": "Credentials and Secrets",
         "pattern": r"(?i)\b(?:api[_-]?key|secret[_-]?key|access[_-]?token)\s*[:=]\s*[^\s,;]+"
     },
+
     "Date of Birth": {
         "category": "Personal Identifiable Information",
         "pattern": r"\b(?:0?[1-9]|[12][0-9]|3[01])[-/](?:0?[1-9]|1[0-2])[-/](?:19|20)\d{2}\b"
     }
 }
 
-# Risk scores for each sensitive information type
+
+# ==========================================
+# 4. RISK SCORES
+# ==========================================
+
 RISK_LEVELS = {
     "CNIC": 90,
     "Credit Card": 95,
@@ -78,8 +101,15 @@ RISK_LEVELS = {
     "Phone Number": 50,
     "Date of Birth": 70
 }
+
+
+# ==========================================
+# 5. CREDIT CARD VALIDATION
+# ==========================================
+
 def is_valid_credit_card(number):
     """Validate a card number using the Luhn algorithm."""
+
     digits = re.sub(r"\D", "", number)
 
     if not 13 <= len(digits) <= 19:
@@ -89,10 +119,12 @@ def is_valid_credit_card(number):
     reverse_digits = digits[::-1]
 
     for index, digit in enumerate(reverse_digits):
+
         value = int(digit)
 
         if index % 2 == 1:
             value *= 2
+
             if value > 9:
                 value -= 9
 
@@ -100,33 +132,52 @@ def is_valid_credit_card(number):
 
     return total % 10 == 0
 
+
+# ==========================================
+# 6. RISK SEVERITY LEVEL
+# ==========================================
+
 def get_risk_level(score):
-    """Convert a numeric risk score into a severity level."""
+    """Convert numeric risk score into severity level."""
+
     if score >= 80:
         return "Critical"
+
     elif score >= 60:
         return "High"
+
     elif score >= 40:
         return "Medium"
+
     elif score > 0:
         return "Low"
+
     return "None"
 
 
+# ==========================================
+# 7. SENSITIVE DATA CLASSIFICATION
+# ==========================================
+
 def classify_text(text):
     """Find sensitive information in the supplied text."""
+
     if not isinstance(text, str):
         raise TypeError("Input must be a string.")
 
     findings = []
 
     for label, details in SENSITIVE_PATTERNS.items():
+
         pattern = details["pattern"]
 
         for match in re.finditer(pattern, text):
-                        if label == "Credit Card" and not is_valid_credit_card(match.group()):
+
+            # Validate credit card numbers
+            if label == "Credit Card" and not is_valid_credit_card(match.group()):
                 continue
-    finding = {
+
+            finding = {
                 "type": label,
                 "category": details["category"],
                 "value": match.group(),
@@ -134,17 +185,19 @@ def classify_text(text):
                 "end": match.end()
             }
 
-    if CLASSIFIER_CONFIG["enable_confidence_scores"]:
+            if CLASSIFIER_CONFIG["enable_confidence_scores"]:
                 finding["confidence"] = 0.95
 
             findings.append(finding)
 
-    # Remove duplicate findings, if enabled
+    # Remove duplicate findings
     if CLASSIFIER_CONFIG["remove_duplicate_findings"]:
+
         unique_findings = []
         seen = set()
 
         for finding in findings:
+
             key = (
                 finding["type"],
                 finding["start"],
@@ -162,17 +215,24 @@ def classify_text(text):
     return findings
 
 
+# ==========================================
+# 8. INDIVIDUAL RISK CALCULATION
+# ==========================================
+
 def calculate_risk(findings):
-    """Calculate an individual risk score for each finding."""
+    """Calculate risk score for each sensitive finding."""
+
     if not isinstance(findings, list):
         raise TypeError("Findings must be provided as a list.")
 
     risk_results = []
 
     for finding in findings:
+
         result = finding.copy()
 
         score = RISK_LEVELS.get(result["type"], 30)
+
         result["risk_score"] = score
         result["risk_level"] = get_risk_level(score)
 
@@ -181,9 +241,15 @@ def calculate_risk(findings):
     return risk_results
 
 
+# ==========================================
+# 9. DOCUMENT RISK CALCULATION
+# ==========================================
+
 def calculate_document_risk(risk_results):
-    """Calculate the overall risk score of a document."""
+    """Calculate the overall document risk score."""
+
     if not risk_results:
+
         return {
             "risk_score": 0,
             "risk_level": "None",
@@ -204,21 +270,35 @@ def calculate_document_risk(risk_results):
     }
 
 
+# ==========================================
+# 10. CATEGORY SUMMARY
+# ==========================================
+
 def get_category_summary(findings):
     """Count sensitive findings by category."""
+
     summary = {}
 
     for finding in findings:
+
         category = finding["category"]
+
         summary[category] = summary.get(category, 0) + 1
 
     return summary
 
 
+# ==========================================
+# 11. COMPLETE CLASSIFICATION SUMMARY
+# ==========================================
+
 def get_classification_summary(text):
-    """Generate a complete classification and risk summary."""
+    """Generate complete classification and risk summary."""
+
     findings = classify_text(text)
+
     risk_results = calculate_risk(findings)
+
     document_risk = calculate_document_risk(risk_results)
 
     return {
@@ -228,8 +308,12 @@ def get_classification_summary(text):
     }
 
 
-# Run a sample test when this file is executed directly
+# ==========================================
+# 12. MAIN TEST
+# ==========================================
+
 if __name__ == "__main__":
+
     sample_text = """
     Name: Ali
     CNIC: 35202-1234567-1
@@ -242,6 +326,8 @@ if __name__ == "__main__":
 
     print("\nSENTINEL AI - CLASSIFIER TEST")
     print("=" * 40)
+
+    print("\nDetected Sensitive Information:")
 
     for finding in results["findings"]:
         print(finding)
