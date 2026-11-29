@@ -43,37 +43,30 @@ SENSITIVE_CATEGORIES = {
 
 # Sensitive information patterns
 SENSITIVE_PATTERNS = {
-
     "CNIC": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)\d{5}-\d{7}-\d(?!\d)"
     },
-
     "Email": {
         "category": "Contact Information",
         "pattern": r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9._%+-])"
     },
-
     "Phone Number": {
         "category": "Contact Information",
         "pattern": r"(?<!\d)(?:(?:\+92|0092|0)[\s-]?)?3\d{2}[\s-]?\d{7}(?!\d)"
     },
-
     "Credit Card": {
         "category": "Financial Information",
         "pattern": r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"
     },
-
     "Bank Account": {
         "category": "Financial Information",
         "pattern": r"(?i)\b(?:(?:bank\s+account|account\s+number|account\s+no\.?)\s*[:#=-]?\s*(?P<value>\d(?:[\s-]?\d){9,19})|(?P<iban>PK\d{2}[A-Z]{4}\d{16}))\b"
     },
-
     "Password": {
         "category": "Credentials and Secrets",
         "pattern": r"""(?i)\b(?:password|passwd|pwd|db_password|user_password|admin_password)\b\s*[:=]\s*(?:"([^"]+)"|'([^']+)'|([^\s,;]+))"""
     },
-
     "API Key": {
         "category": "Credentials and Secrets",
         "pattern": r"""(?ix)
@@ -89,17 +82,14 @@ SENSITIVE_PATTERNS = {
             bearer\s+(?P<bearer>[A-Za-z0-9._~+/=-]{12,})
         )"""
     },
-
     "IPv4 Address": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])"
     },
-
     "Confidential Data": {
         "category": "Confidential Information",
         "pattern": r"(?i)\b(?:strictly\s+confidential|highly\s+confidential|confidential|internal\s+use\s+only|restricted|classified|do\s+not\s+distribute|private\s+document)\b"
     },
-
     "Date of Birth": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)"
@@ -122,6 +112,53 @@ RISK_LEVELS = {
 }
 
 
+# Validate classifier configuration and categories
+def validate_classifier_configuration():
+
+    errors = []
+
+    defined_categories = set(SENSITIVE_CATEGORIES.keys())
+
+    # Check every detection rule
+    for label, details in SENSITIVE_PATTERNS.items():
+
+        category = details.get("category")
+
+        if category not in defined_categories:
+            errors.append(
+                f"{label}: Undefined category '{category}'"
+            )
+
+        elif label not in SENSITIVE_CATEGORIES[category]:
+            errors.append(
+                f"{label}: Not registered in category '{category}'"
+            )
+
+        if "pattern" not in details:
+            errors.append(
+                f"{label}: Missing detection pattern"
+            )
+
+    # Check category entries
+    for category, labels in SENSITIVE_CATEGORIES.items():
+
+        for label in labels:
+
+            if label not in SENSITIVE_PATTERNS:
+                errors.append(
+                    f"{label}: Registered in '{category}' "
+                    "but no detection pattern exists"
+                )
+
+    if errors:
+        raise ValueError(
+            "Classifier configuration validation failed:\n"
+            + "\n".join(errors)
+        )
+
+    return True
+
+
 # Compile all patterns once
 def compile_detection_patterns():
 
@@ -142,7 +179,10 @@ def compile_detection_patterns():
     return compiled_patterns
 
 
-# Central compiled pattern collection
+# Validate configuration at startup
+validate_classifier_configuration()
+
+# Compile patterns
 COMPILED_PATTERNS = compile_detection_patterns()
 
 
@@ -155,7 +195,6 @@ def find_sensitive_matches(text):
     for label, compiled_pattern in COMPILED_PATTERNS.items():
 
         for match in compiled_pattern.finditer(text):
-
             yield label, match
 
 
@@ -187,7 +226,7 @@ def is_valid_credit_card(number):
     return total % 10 == 0
 
 
-# Validate Pakistan IBAN using MOD-97
+# Validate Pakistan IBAN
 def is_valid_iban(iban):
 
     iban = re.sub(r"\s+", "", iban).upper()
@@ -289,12 +328,7 @@ def extract_password(match):
 # Extract API key or token value
 def extract_api_key(match):
 
-    for group_name in [
-        "assigned",
-        "aws",
-        "github",
-        "bearer"
-    ]:
+    for group_name in ["assigned", "aws", "github", "bearer"]:
 
         value = match.group(group_name)
 
@@ -322,7 +356,7 @@ def get_risk_level(score):
     return "None"
 
 
-# Extract correct sensitive value and its position
+# Extract correct sensitive value and position
 def extract_finding_value(label, match):
 
     value = match.group()
@@ -388,7 +422,7 @@ def validate_finding(label, value, match):
     return True
 
 
-# Build a standardized finding
+# Build standardized finding
 def build_finding(label, details, extracted):
 
     finding = {
@@ -398,7 +432,6 @@ def build_finding(label, details, extracted):
     }
 
     if CLASSIFIER_CONFIG["enable_position_tracking"]:
-
         finding["start"] = extracted["start"]
         finding["end"] = extracted["end"]
 
@@ -427,14 +460,13 @@ def remove_duplicate_findings(findings):
         )
 
         if key not in seen:
-
             seen.add(key)
             unique_findings.append(finding)
 
     return unique_findings
 
 
-# Unified sensitive information classification
+# Classify sensitive information
 def classify_text(text):
 
     if not isinstance(text, str):
@@ -442,7 +474,6 @@ def classify_text(text):
 
     findings = []
 
-    # Use centralized pattern matching engine
     for label, match in find_sensitive_matches(text):
 
         details = SENSITIVE_PATTERNS[label]
@@ -459,24 +490,15 @@ def classify_text(text):
         ):
             continue
 
-        finding = build_finding(
-            label,
-            details,
-            extracted
+        findings.append(
+            build_finding(label, details, extracted)
         )
 
-        findings.append(finding)
-
-    # Remove duplicates when enabled
     if CLASSIFIER_CONFIG["remove_duplicate_findings"]:
         findings = remove_duplicate_findings(findings)
 
-    # Sort by position when tracking is enabled
     if CLASSIFIER_CONFIG["enable_position_tracking"]:
-
-        findings.sort(
-            key=lambda item: item["start"]
-        )
+        findings.sort(key=lambda item: item["start"])
 
     return findings
 
@@ -493,10 +515,7 @@ def calculate_risk(findings):
 
         result = finding.copy()
 
-        score = RISK_LEVELS.get(
-            result["type"],
-            30
-        )
+        score = RISK_LEVELS.get(result["type"], 30)
 
         result["risk_score"] = score
         result["risk_level"] = get_risk_level(score)
@@ -510,7 +529,6 @@ def calculate_risk(findings):
 def calculate_document_risk(risk_results):
 
     if not risk_results:
-
         return {
             "risk_score": 0,
             "risk_level": "None",
@@ -522,9 +540,7 @@ def calculate_document_risk(risk_results):
         for item in risk_results
     ]
 
-    average_score = round(
-        sum(scores) / len(scores)
-    )
+    average_score = round(sum(scores) / len(scores))
 
     return {
         "risk_score": average_score,
@@ -551,9 +567,7 @@ def get_category_summary(findings):
 def get_classification_summary(text):
 
     findings = classify_text(text)
-
     risk_results = calculate_risk(findings)
-
     document_risk = calculate_document_risk(risk_results)
 
     return {
@@ -566,31 +580,22 @@ def get_classification_summary(text):
 # Run classifier tests
 if __name__ == "__main__":
 
+    print("Category Configuration Valid:",
+          validate_classifier_configuration())
+
     sample_text = """
     CNIC: 35202-1234567-1
-
     Email: test.user123@gmail.com
-
     Phone: 03001234567
-
     DOB: 15/08/2004
-
     Password: MySecret123
-
     API_KEY: demo_api_key_123456789
-
     Private IP: 192.168.1.10
-
     Public IP: 8.8.8.8
-
     Invalid IP: 999.999.999.999
-
     Bank Account: 123456789012
-
     Test Card: 4111 1111 1111 1111
-
     Document Status: CONFIDENTIAL
-
     INTERNAL USE ONLY
     """
 
@@ -598,8 +603,6 @@ if __name__ == "__main__":
 
     print("\nSENTINEL AI - CLASSIFIER TEST")
     print("=" * 45)
-
-    print("\nDetected Sensitive Information:")
 
     for finding in results["findings"]:
         print(finding)
@@ -609,6 +612,3 @@ if __name__ == "__main__":
 
     print("\nCategory Summary:")
     print(results["category_summary"])
-
-    print("\nCompiled Patterns:")
-    print(len(COMPILED_PATTERNS))
