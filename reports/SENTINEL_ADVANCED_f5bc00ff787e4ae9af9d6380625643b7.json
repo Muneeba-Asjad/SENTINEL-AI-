@@ -1,0 +1,49 @@
+{
+    "report_metadata": {
+        "report_id": "f5bc00ff787e4ae9af9d6380625643b7",
+        "generated_at": "2026-11-29T20:26:34.605103+00:00",
+        "system": "SENTINEL AI",
+        "report_type": "Advanced Security Analysis",
+        "document_name": "employee_security_record",
+        "privacy": {
+            "original_sensitive_values_included": false,
+            "sensitive_values_removed_from_findings": true
+        }
+    },
+    "document_summary": {
+        "document_length": 189,
+        "total_findings": 0,
+        "standard_risk": {},
+        "advanced_risk": {}
+    },
+    "detection_results": [],
+    "exposure_analysis": {
+        "total_alerts": 0,
+        "overall_score": 0,
+        "overall_severity": "Low",
+        "alerts": []
+    },
+    "threat_intelligence": {
+        "total_threats": 0,
+        "threat_score": 0,
+        "threat_level": "Low",
+        "threats": [],
+        "recommendations": [
+            "No findings were available for threat analysis."
+        ]
+    },
+    "context_analysis": {
+        "total_findings_analyzed": 0,
+        "findings_with_context": 0,
+        "category_summary": {},
+        "results": []
+    },
+    "security_overview": {
+        "exposure_alerts": 0,
+        "high_critical_threats": 0,
+        "contextual_findings": 0,
+        "recommendations": [
+            "No findings were available for threat analysis."
+        ]
+    }
+}
