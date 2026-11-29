@@ -105,7 +105,7 @@ SENSITIVE_PATTERNS = {
 
 
 # ============================================================
-# 4. RISK SCORES
+# 4. BASE RISK SCORES
 # ============================================================
 
 RISK_LEVELS = {
@@ -360,11 +360,13 @@ def extract_finding_value(data_type, match):
 
         if value.lower().startswith(("account number", "bank account")):
 
-            value = re.search(r"\d{8,20}$", value).group(0)
+            digit_match = re.search(r"\d{8,20}$", value)
 
-            start = match.end() - len(value)
+            if digit_match:
+                value = digit_match.group(0)
+                start = match.end() - len(value)
 
-            return value, start, start + len(value)
+                return value, start, start + len(value)
 
     return match.group(0), match.start(), match.end()
 
@@ -376,9 +378,7 @@ def extract_finding_value(data_type, match):
 def get_text_position(text, index):
 
     line = text.count("\n", 0, index) + 1
-
     last_newline = text.rfind("\n", 0, index)
-
     column = index - last_newline
 
     return line, column
@@ -621,7 +621,176 @@ def classify_text(text):
 
 
 # ============================================================
-# 20. INDIVIDUAL RISK ASSESSMENT
+# 20. PASSWORD STRENGTH ASSESSMENT - NEW
+# ============================================================
+
+def assess_password_strength(password):
+
+    factors = []
+
+    if len(password) < 8:
+        factors.append("Password is shorter than 8 characters.")
+
+    if not re.search(r"[A-Z]", password):
+        factors.append("Password has no uppercase letters.")
+
+    if not re.search(r"[a-z]", password):
+        factors.append("Password has no lowercase letters.")
+
+    if not re.search(r"\d", password):
+        factors.append("Password has no numbers.")
+
+    if not re.search(r"[^A-Za-z0-9]", password):
+        factors.append("Password has no special characters.")
+
+    common_passwords = [
+        "password",
+        "password123",
+        "12345678",
+        "admin123",
+        "qwerty123"
+    ]
+
+    if password.lower() in common_passwords:
+        factors.append("Password matches a common weak password.")
+
+    if factors:
+        return {
+            "strength": "Weak",
+            "issues": factors
+        }
+
+    return {
+        "strength": "Strong",
+        "issues": ["Password meets the basic complexity checks."]
+    }
+
+
+# ============================================================
+# 21. INDIVIDUAL RISK ASSESSMENT - NEW
+# ============================================================
+
+def calculate_finding_risk(finding):
+
+    data_type = finding["type"]
+
+    base_score = RISK_LEVELS.get(data_type, 30)
+
+    risk_score = base_score
+
+    risk_factors = [
+        f"Sensitive data type: {data_type}",
+        f"Base severity score: {base_score}"
+    ]
+
+    # Confidence-based adjustment
+    confidence = finding.get("confidence", 1.0)
+
+    if confidence < 0.85:
+        risk_score -= 5
+        risk_factors.append(
+            "Lower detection confidence reduced the risk score by 5."
+        )
+
+    else:
+        risk_factors.append(
+            f"Detection confidence is {confidence:.2f}."
+        )
+
+    # Public and private IP assessment
+    if data_type == "IPv4 Address":
+
+        ip_type = finding.get("ip_type")
+
+        if ip_type == "Public":
+            risk_score += 10
+            risk_factors.append(
+                "Public IP address may expose network infrastructure."
+            )
+
+        elif ip_type == "Private":
+            risk_score -= 5
+            risk_factors.append(
+                "Private IP address has comparatively lower external exposure."
+            )
+
+        elif ip_type == "Loopback":
+            risk_score -= 10
+            risk_factors.append(
+                "Loopback IP is restricted to the local system."
+            )
+
+        elif ip_type == "Reserved":
+            risk_factors.append(
+                "Reserved IP address requires additional review."
+            )
+
+    # Password strength assessment
+    if data_type == "Password":
+
+        password_result = assess_password_strength(
+            finding["value"]
+        )
+
+        finding["password_strength"] = password_result["strength"]
+
+        finding["password_issues"] = password_result["issues"]
+
+        if password_result["strength"] == "Weak":
+            risk_score += 5
+
+            risk_factors.append(
+                "Weak password increases credential security risk."
+            )
+
+        else:
+            risk_factors.append(
+                "Password passes basic complexity checks; exposure remains critical."
+            )
+
+    # API key exposure
+    if data_type == "API Key":
+
+        risk_score += 5
+
+        risk_factors.append(
+            "Exposed API key or token may allow unauthorized access."
+        )
+
+        if finding["value"].startswith("AKIA"):
+            risk_factors.append(
+                "AWS access key identifier format detected."
+            )
+
+    # Financial information
+    if data_type in ["Credit Card", "Bank Account"]:
+
+        risk_factors.append(
+            "Financial information requires protection against unauthorized use."
+        )
+
+    # Confidential information
+    if data_type == "Confidential Data":
+
+        risk_factors.append(
+            "Confidential content may expose internal organizational information."
+        )
+
+    # Keep score within configured limits
+    minimum = CLASSIFIER_CONFIG["min_risk_score"]
+    maximum = CLASSIFIER_CONFIG["max_risk_score"]
+
+    risk_score = max(minimum, min(maximum, risk_score))
+
+    return {
+        "risk_score": risk_score,
+        "risk_level": get_risk_level(risk_score),
+        "risk_factors": risk_factors
+    }
+
+
+# ============================================================
+# 22. RISK LEVEL CLASSIFICATION
 # ============================================================
 
 def get_risk_level(score):
@@ -638,27 +807,30 @@ def get_risk_level(score):
     return "Low"
 
 
+# ============================================================
+# 23. CALCULATE RISK FOR ALL FINDINGS
+# ============================================================
+
 def calculate_risk(findings):
 
     risk_results = []
 
     for finding in findings:
 
-        data_type = finding["type"]
+        risk_assessment = calculate_finding_risk(finding)
 
-        risk_score = RISK_LEVELS.get(data_type, 30)
-
-        risk_results.append({
+        result = {
             **finding,
-            "risk_score": risk_score,
-            "risk_level": get_risk_level(risk_score)
-        })
+            **risk_assessment
+        }
+
+        risk_results.append(result)
 
     return risk_results
 
 
 # ============================================================
-# 21. DOCUMENT RISK CALCULATION
+# 24. DOCUMENT RISK CALCULATION
 # ============================================================
 
 def calculate_document_risk(risk_results):
@@ -688,7 +860,7 @@ def calculate_document_risk(risk_results):
 
 
 # ============================================================
-# 22. CATEGORY SUMMARY
+# 25. CATEGORY SUMMARY
 # ============================================================
 
 def get_category_summary(findings):
@@ -709,7 +881,7 @@ def get_category_summary(findings):
 
 
 # ============================================================
-# 23. COMPLETE CLASSIFICATION SUMMARY
+# 26. COMPLETE CLASSIFICATION SUMMARY
 # ============================================================
 
 def get_classification_summary(text):
@@ -727,7 +899,7 @@ def get_classification_summary(text):
 
 
 # ============================================================
-# 24. TESTING
+# 27. TESTING
 # ============================================================
 
 if __name__ == "__main__":
@@ -749,8 +921,8 @@ if __name__ == "__main__":
     INTERNAL USE ONLY
     """
 
-    print("\nSENTINEL AI - CONFIDENCE SCORING TEST")
-    print("=" * 55)
+    print("\nSENTINEL AI - INDIVIDUAL RISK ASSESSMENT")
+    print("=" * 60)
 
     summary = get_classification_summary(sample_text)
 
@@ -771,12 +943,17 @@ if __name__ == "__main__":
     print("\nCategory Summary:")
     print(summary["category_summary"])
 
-    print("\nConfidence Summary:")
+    print("\nIndividual Risk Factors:")
 
     for finding in summary["findings"]:
-        print(
-            finding["type"],
-            "->",
-            finding.get("confidence"),
-            finding.get("confidence_level")
-        )
+
+        print("\nType:", finding["type"])
+        print("Risk Score:", finding["risk_score"])
+        print("Risk Level:", finding["risk_level"])
+
+        for factor in finding["risk_factors"]:
+            print(" -", factor)
+
+        if finding["type"] == "Password":
+            print("Password Strength:", finding["password_strength"])
+            print("Password Issues:", finding["password_issues"])
