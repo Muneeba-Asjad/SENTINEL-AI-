@@ -40,7 +40,7 @@ SENSITIVE_CATEGORIES = {
 }
 
 
-# Detection patterns
+# Sensitive information detection patterns
 SENSITIVE_PATTERNS = {
 
     "CNIC": {
@@ -125,7 +125,6 @@ RISK_LEVELS = {
 def validate_classifier_configuration():
 
     errors = []
-
     defined_categories = set(SENSITIVE_CATEGORIES.keys())
 
     for label, details in SENSITIVE_PATTERNS.items():
@@ -166,7 +165,7 @@ def validate_classifier_configuration():
     return True
 
 
-# Compile patterns once
+# Compile detection patterns
 def compile_detection_patterns():
 
     compiled_patterns = {}
@@ -278,7 +277,7 @@ def is_valid_ipv4(address):
         return False
 
 
-# IP address classification
+# Identify IP address type
 def get_ip_type(address):
 
     ip = ipaddress.IPv4Address(address)
@@ -286,10 +285,10 @@ def get_ip_type(address):
     if ip.is_loopback:
         return "Loopback"
 
-    elif ip.is_private:
+    if ip.is_private:
         return "Private"
 
-    elif ip.is_global:
+    if ip.is_global:
         return "Public"
 
     return "Reserved or Special Purpose"
@@ -348,19 +347,19 @@ def get_risk_level(score):
     if score >= 80:
         return "Critical"
 
-    elif score >= 60:
+    if score >= 60:
         return "High"
 
-    elif score >= 40:
+    if score >= 40:
         return "Medium"
 
-    elif score > 0:
+    if score > 0:
         return "Low"
 
     return "None"
 
 
-# Extract sensitive value and original position
+# Extract finding value and positions
 def extract_finding_value(label, match):
 
     value = match.group()
@@ -425,7 +424,7 @@ def validate_finding(label, value, match):
     return True
 
 
-# Calculate line and column positions
+# Calculate line and column
 def get_text_position(text, character_index):
 
     if not isinstance(text, str):
@@ -438,9 +437,7 @@ def get_text_position(text, character_index):
         raise ValueError("Character index is outside the text.")
 
     line_number = text.count("\n", 0, character_index) + 1
-
     last_newline = text.rfind("\n", 0, character_index)
-
     column_number = character_index - last_newline
 
     return {
@@ -449,25 +446,28 @@ def get_text_position(text, character_index):
     }
 
 
-# Add exact location information to finding
+# Add location information
 def add_position_details(text, finding):
 
-    start = finding["start"]
-    end = finding["end"]
+    start_position = get_text_position(
+        text,
+        finding["start"]
+    )
 
-    start_position = get_text_position(text, start)
-    end_position = get_text_position(text, end)
+    end_position = get_text_position(
+        text,
+        finding["end"]
+    )
 
     finding["line"] = start_position["line"]
     finding["column"] = start_position["column"]
-
     finding["end_line"] = end_position["line"]
     finding["end_column"] = end_position["column"]
 
     return finding
 
 
-# Build standardized finding
+# Build finding
 def build_finding(label, details, extracted, text):
 
     finding = {
@@ -481,10 +481,7 @@ def build_finding(label, details, extracted, text):
         finding["start"] = extracted["start"]
         finding["end"] = extracted["end"]
 
-        finding = add_position_details(
-            text,
-            finding
-        )
+        add_position_details(text, finding)
 
     if CLASSIFIER_CONFIG["enable_confidence_scores"]:
         finding["confidence"] = 0.95
@@ -495,26 +492,80 @@ def build_finding(label, details, extracted, text):
     return finding
 
 
-# Remove duplicate findings
+# Improved duplicate finding removal
 def remove_duplicate_findings(findings):
 
     unique_findings = []
-    seen = set()
+    position_index = {}
 
     for finding in findings:
 
-        key = (
-            finding["type"],
-            finding.get("start"),
-            finding.get("end"),
-            finding["value"]
-        )
+        start = finding.get("start")
+        end = finding.get("end")
 
-        if key not in seen:
-            seen.add(key)
-            unique_findings.append(finding)
+        # Use position and type as the duplicate identity
+        if start is not None and end is not None:
+
+            key = (
+                finding["type"],
+                start,
+                end
+            )
+
+        else:
+            key = (
+                finding["type"],
+                finding["value"]
+            )
+
+        if key in position_index:
+
+            existing = unique_findings[
+                position_index[key]
+            ]
+
+            # Keep the higher confidence if duplicate scores differ
+            existing["confidence"] = max(
+                existing.get("confidence", 0),
+                finding.get("confidence", 0)
+            )
+
+            continue
+
+        position_index[key] = len(unique_findings)
+        unique_findings.append(finding.copy())
 
     return unique_findings
+
+
+# Identify overlapping findings
+def find_overlapping_findings(findings):
+
+    overlaps = []
+
+    positioned = [
+        finding for finding in findings
+        if finding.get("start") is not None
+        and finding.get("end") is not None
+    ]
+
+    positioned.sort(key=lambda item: item["start"])
+
+    for index in range(len(positioned) - 1):
+
+        current = positioned[index]
+        next_finding = positioned[index + 1]
+
+        if next_finding["start"] < current["end"]:
+
+            overlaps.append({
+                "first_type": current["type"],
+                "second_type": next_finding["type"],
+                "first_value": current["value"],
+                "second_value": next_finding["value"]
+            })
+
+    return overlaps
 
 
 # Main classification function
@@ -541,14 +592,14 @@ def classify_text(text):
         ):
             continue
 
-        finding = build_finding(
-            label,
-            details,
-            extracted,
-            text
+        findings.append(
+            build_finding(
+                label,
+                details,
+                extracted,
+                text
+            )
         )
-
-        findings.append(finding)
 
     if CLASSIFIER_CONFIG["remove_duplicate_findings"]:
         findings = remove_duplicate_findings(findings)
@@ -626,13 +677,13 @@ def get_category_summary(findings):
 def get_classification_summary(text):
 
     findings = classify_text(text)
-
     risk_results = calculate_risk(findings)
 
     return {
         "findings": risk_results,
         "category_summary": get_category_summary(findings),
-        "document_risk": calculate_document_risk(risk_results)
+        "document_risk": calculate_document_risk(risk_results),
+        "overlapping_findings": find_overlapping_findings(findings)
     }
 
 
@@ -641,12 +692,12 @@ if __name__ == "__main__":
 
     sample_text = """SENTINEL AI TEST DOCUMENT
 
-Name: Test User
 CNIC: 35202-1234567-1
 Email: test.user123@gmail.com
+Email Again: test.user123@gmail.com
 Phone: 03001234567
 
-Account Password: MySecret123
+Password: MySecret123
 API_KEY: demo_api_key_123456789
 
 Private IP: 192.168.1.10
@@ -658,26 +709,24 @@ Document Status: CONFIDENTIAL
 INTERNAL USE ONLY
 """
 
-    print("Category Configuration:",
+    print("Configuration Valid:",
           validate_classifier_configuration())
 
     results = get_classification_summary(sample_text)
 
-    print("\nSENTINEL AI - POSITION TRACKING TEST")
+    print("\nSENTINEL AI - DUPLICATE DETECTION TEST")
     print("=" * 50)
 
-    for finding in results["findings"]:
+    print("\nDetected Findings:")
 
-        print(
-            f"\nType: {finding['type']}"
-            f"\nValue: {finding['value']}"
-            f"\nStart: {finding.get('start')}"
-            f"\nEnd: {finding.get('end')}"
-            f"\nLine: {finding.get('line')}"
-            f"\nColumn: {finding.get('column')}"
-            f"\nEnd Line: {finding.get('end_line')}"
-            f"\nEnd Column: {finding.get('end_column')}"
-        )
+    for finding in results["findings"]:
+        print(finding)
+
+    print("\nTotal Findings:")
+    print(len(results["findings"]))
+
+    print("\nOverlapping Findings:")
+    print(results["overlapping_findings"])
 
     print("\nDocument Risk:")
     print(results["document_risk"])
