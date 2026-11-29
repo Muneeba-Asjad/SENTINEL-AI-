@@ -24,8 +24,7 @@ SENSITIVE_CATEGORIES = {
     ],
     "Contact Information": [
         "Email",
-        "Phone Number",
-        "Address"
+        "Phone Number"
     ],
     "Financial Information": [
         "Credit Card",
@@ -41,32 +40,39 @@ SENSITIVE_CATEGORIES = {
 }
 
 
-# Sensitive information patterns
+# Sensitive information detection patterns
 SENSITIVE_PATTERNS = {
+
     "CNIC": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)\d{5}-\d{7}-\d(?!\d)"
     },
+
     "Email": {
         "category": "Contact Information",
         "pattern": r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9._%+-])"
     },
+
     "Phone Number": {
         "category": "Contact Information",
         "pattern": r"(?<!\d)(?:(?:\+92|0092|0)[\s-]?)?3\d{2}[\s-]?\d{7}(?!\d)"
     },
+
     "Credit Card": {
         "category": "Financial Information",
         "pattern": r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"
     },
+
     "Bank Account": {
         "category": "Financial Information",
         "pattern": r"(?i)\b(?:(?:bank\s+account|account\s+number|account\s+no\.?)\s*[:#=-]?\s*(?P<value>\d(?:[\s-]?\d){9,19})|(?P<iban>PK\d{2}[A-Z]{4}\d{16}))\b"
     },
+
     "Password": {
         "category": "Credentials and Secrets",
         "pattern": r"""(?i)\b(?:password|passwd|pwd|db_password|user_password|admin_password)\b\s*[:=]\s*(?:"([^"]+)"|'([^']+)'|([^\s,;]+))"""
     },
+
     "API Key": {
         "category": "Credentials and Secrets",
         "pattern": r"""(?ix)
@@ -82,14 +88,17 @@ SENSITIVE_PATTERNS = {
             bearer\s+(?P<bearer>[A-Za-z0-9._~+/=-]{12,})
         )"""
     },
+
     "IPv4 Address": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])"
     },
+
     "Confidential Data": {
         "category": "Confidential Information",
         "pattern": r"(?i)\b(?:strictly\s+confidential|highly\s+confidential|confidential|internal\s+use\s+only|restricted|classified|do\s+not\s+distribute|private\s+document)\b"
     },
+
     "Date of Birth": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)"
@@ -112,14 +121,13 @@ RISK_LEVELS = {
 }
 
 
-# Validate classifier configuration and categories
+# Validate classifier categories and patterns
 def validate_classifier_configuration():
 
     errors = []
 
     defined_categories = set(SENSITIVE_CATEGORIES.keys())
 
-    # Check every detection rule
     for label, details in SENSITIVE_PATTERNS.items():
 
         category = details.get("category")
@@ -139,7 +147,6 @@ def validate_classifier_configuration():
                 f"{label}: Missing detection pattern"
             )
 
-    # Check category entries
     for category, labels in SENSITIVE_CATEGORIES.items():
 
         for label in labels:
@@ -159,7 +166,7 @@ def validate_classifier_configuration():
     return True
 
 
-# Compile all patterns once
+# Compile patterns once
 def compile_detection_patterns():
 
     compiled_patterns = {}
@@ -182,7 +189,7 @@ def compile_detection_patterns():
 # Validate configuration at startup
 validate_classifier_configuration()
 
-# Compile patterns
+# Compile all detection patterns
 COMPILED_PATTERNS = compile_detection_patterns()
 
 
@@ -198,7 +205,7 @@ def find_sensitive_matches(text):
             yield label, match
 
 
-# Validate credit card using Luhn Algorithm
+# Credit card validation using Luhn Algorithm
 def is_valid_credit_card(number):
 
     if re.fullmatch(r"\d{5}-\d{7}-\d", number):
@@ -226,7 +233,7 @@ def is_valid_credit_card(number):
     return total % 10 == 0
 
 
-# Validate Pakistan IBAN
+# Pakistan IBAN validation using MOD-97
 def is_valid_iban(iban):
 
     iban = re.sub(r"\s+", "", iban).upper()
@@ -241,6 +248,7 @@ def is_valid_iban(iban):
 
         if character.isalpha():
             converted += str(ord(character) - 55)
+
         else:
             converted += character
 
@@ -252,7 +260,7 @@ def is_valid_iban(iban):
     return remainder == 1
 
 
-# Validate bank account candidates
+# Bank account validation
 def is_valid_bank_account(value, iban=None):
 
     if iban:
@@ -263,7 +271,7 @@ def is_valid_bank_account(value, iban=None):
     return 10 <= len(digits) <= 20
 
 
-# Validate IPv4 address
+# IPv4 validation
 def is_valid_ipv4(address):
 
     try:
@@ -274,7 +282,7 @@ def is_valid_ipv4(address):
         return False
 
 
-# Identify IPv4 address type
+# Identify IP address type
 def get_ip_type(address):
 
     ip = ipaddress.IPv4Address(address)
@@ -291,7 +299,7 @@ def get_ip_type(address):
     return "Reserved or Special Purpose"
 
 
-# Validate date formats
+# Date validation
 def is_valid_date(date_string):
 
     formats = [
@@ -325,10 +333,15 @@ def extract_password(match):
     return None
 
 
-# Extract API key or token value
+# Extract API key value
 def extract_api_key(match):
 
-    for group_name in ["assigned", "aws", "github", "bearer"]:
+    for group_name in [
+        "assigned",
+        "aws",
+        "github",
+        "bearer"
+    ]:
 
         value = match.group(group_name)
 
@@ -338,7 +351,7 @@ def extract_api_key(match):
     return None
 
 
-# Convert risk score into severity level
+# Risk severity classification
 def get_risk_level(score):
 
     if score >= 80:
@@ -356,7 +369,7 @@ def get_risk_level(score):
     return "None"
 
 
-# Extract correct sensitive value and position
+# Extract detected value and its position
 def extract_finding_value(label, match):
 
     value = match.group()
@@ -400,14 +413,13 @@ def extract_finding_value(label, match):
     }
 
 
-# Validate detected sensitive values
+# Validate detected finding
 def validate_finding(label, value, match):
 
     if label == "Credit Card":
         return is_valid_credit_card(value)
 
     if label == "Bank Account":
-
         return is_valid_bank_account(
             value,
             iban=match.group("iban")
@@ -466,7 +478,7 @@ def remove_duplicate_findings(findings):
     return unique_findings
 
 
-# Classify sensitive information
+# Main classification function
 def classify_text(text):
 
     if not isinstance(text, str):
@@ -503,7 +515,7 @@ def classify_text(text):
     return findings
 
 
-# Calculate risk for each finding
+# Calculate risk for every finding
 def calculate_risk(findings):
 
     if not isinstance(findings, list):
@@ -515,7 +527,10 @@ def calculate_risk(findings):
 
         result = finding.copy()
 
-        score = RISK_LEVELS.get(result["type"], 30)
+        score = RISK_LEVELS.get(
+            result["type"],
+            30
+        )
 
         result["risk_score"] = score
         result["risk_level"] = get_risk_level(score)
@@ -529,6 +544,7 @@ def calculate_risk(findings):
 def calculate_document_risk(risk_results):
 
     if not risk_results:
+
         return {
             "risk_score": 0,
             "risk_level": "None",
@@ -540,7 +556,9 @@ def calculate_document_risk(risk_results):
         for item in risk_results
     ]
 
-    average_score = round(sum(scores) / len(scores))
+    average_score = round(
+        sum(scores) / len(scores)
+    )
 
     return {
         "risk_score": average_score,
@@ -567,7 +585,9 @@ def get_category_summary(findings):
 def get_classification_summary(text):
 
     findings = classify_text(text)
+
     risk_results = calculate_risk(findings)
+
     document_risk = calculate_document_risk(risk_results)
 
     return {
@@ -577,11 +597,8 @@ def get_classification_summary(text):
     }
 
 
-# Run classifier tests
+# Run classifier
 if __name__ == "__main__":
-
-    print("Category Configuration Valid:",
-          validate_classifier_configuration())
 
     sample_text = """
     CNIC: 35202-1234567-1
@@ -599,10 +616,15 @@ if __name__ == "__main__":
     INTERNAL USE ONLY
     """
 
+    print("Category Configuration Valid:",
+          validate_classifier_configuration())
+
     results = get_classification_summary(sample_text)
 
     print("\nSENTINEL AI - CLASSIFIER TEST")
     print("=" * 45)
+
+    print("\nDetected Sensitive Information:")
 
     for finding in results["findings"]:
         print(finding)
@@ -612,3 +634,6 @@ if __name__ == "__main__":
 
     print("\nCategory Summary:")
     print(results["category_summary"])
+
+    print("\nCompiled Patterns:")
+    print(len(COMPILED_PATTERNS))
