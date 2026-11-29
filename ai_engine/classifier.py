@@ -51,6 +51,7 @@ SENSITIVE_CATEGORIES = {
 # ============================================================
 
 SENSITIVE_PATTERNS = {
+
     "CNIC": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)\d{5}-\d{7}-\d(?!\d)"
@@ -73,17 +74,17 @@ SENSITIVE_PATTERNS = {
 
     "Bank Account": {
         "category": "Financial Information",
-        "pattern": r"\bPK\d{2}[A-Z]{4}\d{16}\b|(?i)(?:account number|bank account)\s*[:= -]?\s*\d{8,20}"
+        "pattern": r"(?i)\bPK\d{2}[A-Z]{4}\d{16}\b|(?:account number|bank account)\s*[:= -]?\s*\d{8,20}"
     },
 
     "Password": {
         "category": "Credentials and Secrets",
-        "pattern": r"(?i)(?:password|passwd|pwd)\s*[:=]\s*[\"']?([^\s\"']{4,})"
+        "pattern": r"""(?i)(?:password|passwd|pwd)\s*[:=]\s*["']?([^\s"']{4,})"""
     },
 
     "API Key": {
         "category": "Credentials and Secrets",
-        "pattern": r"(?i)(?:api[_ -]?key|access[_ -]?token|secret[_ -]?key|token)\s*[:=]\s*[\"']?([A-Za-z0-9_\-./+=]{8,})|(?<![A-Z0-9])AKIA[0-9A-Z]{16}(?![A-Z0-9])"
+        "pattern": r"""(?i)(?:api[_ -]?key|access[_ -]?token|secret[_ -]?key|token)\s*[:=]\s*["']?([A-Za-z0-9_\-./+=]{8,})|(?<![A-Z0-9])AKIA[0-9A-Z]{16}(?![A-Z0-9])"""
     },
 
     "IPv4 Address": {
@@ -127,20 +128,17 @@ RISK_LEVELS = {
 
 def validate_classifier_configuration():
 
-    if not isinstance(CLASSIFIER_CONFIG["min_risk_score"], int):
-        raise ValueError("Minimum risk score must be an integer.")
+    minimum = CLASSIFIER_CONFIG["min_risk_score"]
+    maximum = CLASSIFIER_CONFIG["max_risk_score"]
 
-    if not isinstance(CLASSIFIER_CONFIG["max_risk_score"], int):
-        raise ValueError("Maximum risk score must be an integer.")
+    if not isinstance(minimum, int) or not isinstance(maximum, int):
+        raise ValueError("Risk score limits must be integers.")
 
-    if CLASSIFIER_CONFIG["min_risk_score"] < 0:
-        raise ValueError("Minimum risk score cannot be negative.")
+    if minimum < 0 or maximum > 100:
+        raise ValueError("Risk scores must remain between 0 and 100.")
 
-    if CLASSIFIER_CONFIG["max_risk_score"] > 100:
-        raise ValueError("Maximum risk score cannot exceed 100.")
-
-    if CLASSIFIER_CONFIG["min_risk_score"] > CLASSIFIER_CONFIG["max_risk_score"]:
-        raise ValueError("Minimum risk score cannot exceed maximum risk score.")
+    if minimum > maximum:
+        raise ValueError("Minimum risk cannot exceed maximum risk.")
 
     registered_types = {
         data_type
@@ -227,10 +225,10 @@ def is_valid_bank_account(value):
             return False
 
         rearranged = cleaned[4:] + cleaned[:4]
-
         converted = ""
 
         for character in rearranged:
+
             if character.isalpha():
                 converted += str(ord(character) - 55)
             else:
@@ -243,7 +241,7 @@ def is_valid_bank_account(value):
 
         return remainder == 1
 
-    return 8 <= len(cleaned) <= 20 and cleaned.isdigit()
+    return cleaned.isdigit() and 8 <= len(cleaned) <= 20
 
 
 # ============================================================
@@ -287,11 +285,11 @@ def get_ip_type(value):
     try:
         ip = ipaddress.ip_address(value)
 
-        if ip.is_private:
-            return "Private"
-
         if ip.is_loopback:
             return "Loopback"
+
+        if ip.is_private:
+            return "Private"
 
         if ip.is_global:
             return "Public"
@@ -337,6 +335,7 @@ def extract_finding_value(data_type, match):
     if data_type in ["Password", "API Key"]:
 
         if match.lastindex:
+
             value = match.group(1)
 
             if value:
@@ -352,9 +351,19 @@ def extract_finding_value(data_type, match):
         value = match.group(0)
 
         if ":" in value or "=" in value:
+
             value = re.split(r"[:=]", value, maxsplit=1)[-1].strip()
 
             start = match.end() - len(value)
+
+            return value, start, start + len(value)
+
+        if value.lower().startswith(("account number", "bank account")):
+
+            value = re.search(r"\d{8,20}$", value).group(0)
+
+            start = match.end() - len(value)
+
             return value, start, start + len(value)
 
     return match.group(0), match.start(), match.end()
@@ -396,7 +405,7 @@ def add_position_details(finding, text):
 
 
 # ============================================================
-# 14. CONFIDENCE SCORING - NEW FEATURE
+# 14. CONFIDENCE SCORING
 # ============================================================
 
 def calculate_confidence(data_type, value, text=""):
@@ -427,7 +436,6 @@ def calculate_confidence(data_type, value, text=""):
         "Phone Number": ["phone", "mobile", "contact"]
     }
 
-    # Check the nearby text rather than the entire document.
     value_position = text.find(value)
 
     if value_position != -1:
@@ -548,7 +556,6 @@ def remove_duplicate_findings(findings):
         )
 
         if key not in unique_findings:
-
             unique_findings[key] = finding
 
         else:
