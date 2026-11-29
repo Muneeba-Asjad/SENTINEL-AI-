@@ -69,7 +69,7 @@ SENSITIVE_PATTERNS = {
 
     "Password": {
         "category": "Credentials and Secrets",
-        "pattern": r"(?i)\b(?:password|passwd|pwd)\s*[:=]\s*[^\s,;]+"
+        "pattern": r"""(?i)\b(?:password|passwd|pwd|db_password|user_password|admin_password)\b\s*[:=]\s*(?:"([^"]+)"|'([^']+)'|([^\s,;]+))"""
     },
 
     "API Key": {
@@ -134,7 +134,6 @@ def is_valid_iban(iban):
         return False
 
     rearranged = iban[4:] + iban[:4]
-
     converted = ""
 
     for character in rearranged:
@@ -186,6 +185,17 @@ def is_valid_date(date_string):
     return False
 
 
+# Extract password value from regex match
+def extract_password(match):
+
+    for group in match.groups():
+
+        if group is not None:
+            return group
+
+    return None
+
+
 # Convert risk score into severity level
 def get_risk_level(score):
 
@@ -222,7 +232,7 @@ def classify_text(text):
             start = match.start()
             end = match.end()
 
-            # Extract only the bank account value
+            # Extract bank account value
             if label == "Bank Account":
 
                 if match.group("value") is not None:
@@ -239,13 +249,25 @@ def classify_text(text):
                 ):
                     continue
 
-            # Validate credit card candidates
+            # Extract only password value
+            if label == "Password":
+
+                value = extract_password(match)
+
+                if not value:
+                    continue
+
+                # Find exact position of extracted password
+                start = match.start() + match.group().rfind(value)
+                end = start + len(value)
+
+            # Validate credit card
             if label == "Credit Card":
 
                 if not is_valid_credit_card(value):
                     continue
 
-            # Validate date candidates
+            # Validate date
             if label == "Date of Birth":
 
                 if not is_valid_date(value):
@@ -370,27 +392,22 @@ def get_classification_summary(text):
 if __name__ == "__main__":
 
     sample_text = """
-    Name: Ali
-
     CNIC: 35202-1234567-1
-
     Email: test.user123@gmail.com
-
     Phone: 03001234567
-
-    Password: MySecret123
-
     DOB: 15/08/2004
 
-    Test Card: 4111 1111 1111 1111
+    Password: MySecret123
+    password=AnotherSecret456
+    passwd: OldSecret789
+    pwd: SimpleSecret
+    DB_PASSWORD="Database Secret 123"
+    user_password='User Secret 456'
 
+    Test Card: 4111 1111 1111 1111
     Invalid Card: 4111 1111 1111 1112
 
     Bank Account: 123456789012
-
-    Account Number: 987654321098
-
-    Pakistan IBAN: PK36SCBL0000001123456702
     """
 
     results = get_classification_summary(sample_text)
