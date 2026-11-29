@@ -61,9 +61,10 @@ SENSITIVE_PATTERNS = {
         "pattern": r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9._%+-])"
     },
 
+    # Improved Pakistani mobile number detection
     "Phone Number": {
         "category": "Contact Information",
-        "pattern": r"(?<!\d)(?:\+92|0092|0)?3\d{2}[- ]?\d{7}(?!\d)"
+        "pattern": r"(?<!\d)(?:(?:\+92|0092|0)[\s-]?)?3\d{2}[\s-]?\d{7}(?!\d)"
     },
 
     "Credit Card": {
@@ -319,6 +320,7 @@ if __name__ == "__main__":
     CNIC: 35202-1234567-1
     Email: test.user123@gmail.com
     Phone: 03001234567
+    International Phone: +923001234567
     Password: MySecret123
     """
 
