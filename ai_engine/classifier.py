@@ -2,11 +2,7 @@
 import re
 from datetime import datetime
 
-
-# ==========================================
-# 1. CLASSIFIER CONFIGURATION
-# ==========================================
-
+# Classifier configuration
 CLASSIFIER_CONFIG = {
     "min_risk_score": 0,
     "max_risk_score": 100,
@@ -16,11 +12,7 @@ CLASSIFIER_CONFIG = {
     "supported_language": "en"
 }
 
-
-# ==========================================
-# 2. SENSITIVE INFORMATION CATEGORIES
-# ==========================================
-
+# Sensitive information categories
 SENSITIVE_CATEGORIES = {
     "Personal Identifiable Information": [
         "CNIC",
@@ -45,11 +37,7 @@ SENSITIVE_CATEGORIES = {
     ]
 }
 
-
-# ==========================================
-# 3. SENSITIVE INFORMATION PATTERNS
-# ==========================================
-
+# Sensitive information detection patterns
 SENSITIVE_PATTERNS = {
     "CNIC": {
         "category": "Personal Identifiable Information",
@@ -81,18 +69,13 @@ SENSITIVE_PATTERNS = {
         "pattern": r"(?i)\b(?:api[_-]?key|secret[_-]?key|access[_-]?token)\s*[:=]\s*[^\s,;]+"
     },
 
-    # Date detection supports multiple formats
     "Date of Birth": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)"
     }
 }
 
-
-# ==========================================
-# 4. RISK SCORES
-# ==========================================
-
+# Risk scores for sensitive information
 RISK_LEVELS = {
     "CNIC": 90,
     "Credit Card": 95,
@@ -104,22 +87,26 @@ RISK_LEVELS = {
 }
 
 
-# ==========================================
-# 5. CREDIT CARD VALIDATION
-# ==========================================
-
+# Validate credit card using Luhn Algorithm
 def is_valid_credit_card(number):
-    """Validate a card number using the Luhn algorithm."""
 
+    # Reject CNIC format
+    if re.fullmatch(r"\d{5}-\d{7}-\d", number):
+        return False
+
+    # Remove spaces and hyphens
     digits = re.sub(r"\D", "", number)
 
+    # Card numbers must contain 13 to 19 digits
     if not 13 <= len(digits) <= 19:
         return False
 
+    # Apply Luhn Algorithm
     total = 0
     reverse_digits = digits[::-1]
 
     for index, digit in enumerate(reverse_digits):
+
         value = int(digit)
 
         if index % 2 == 1:
@@ -133,12 +120,8 @@ def is_valid_credit_card(number):
     return total % 10 == 0
 
 
-# ==========================================
-# 6. DATE OF BIRTH VALIDATION
-# ==========================================
-
+# Validate date formats
 def is_valid_date(date_string):
-    """Validate date formats and reject impossible dates."""
 
     formats = [
         "%d/%m/%Y",
@@ -149,40 +132,37 @@ def is_valid_date(date_string):
     ]
 
     for date_format in formats:
+
         try:
             datetime.strptime(date_string, date_format)
             return True
+
         except ValueError:
             continue
 
     return False
 
 
-# ==========================================
-# 7. RISK SEVERITY LEVEL
-# ==========================================
-
+# Convert risk score into severity level
 def get_risk_level(score):
-    """Convert numeric risk score into severity level."""
 
     if score >= 80:
         return "Critical"
+
     elif score >= 60:
         return "High"
+
     elif score >= 40:
         return "Medium"
+
     elif score > 0:
         return "Low"
 
     return "None"
 
 
-# ==========================================
-# 8. SENSITIVE DATA CLASSIFICATION
-# ==========================================
-
+# Detect sensitive information in text
 def classify_text(text):
-    """Find sensitive information in supplied text."""
 
     if not isinstance(text, str):
         raise TypeError("Input must be a string.")
@@ -197,13 +177,15 @@ def classify_text(text):
 
             value = match.group()
 
-            # Credit card validation
+            # Validate credit card candidates
             if label == "Credit Card":
+
                 if not is_valid_credit_card(value):
                     continue
 
-            # Date of birth validation
+            # Validate date candidates
             if label == "Date of Birth":
+
                 if not is_valid_date(value):
                     continue
 
@@ -220,7 +202,7 @@ def classify_text(text):
 
             findings.append(finding)
 
-    # Duplicate removal
+    # Remove duplicate findings
     if CLASSIFIER_CONFIG["remove_duplicate_findings"]:
 
         unique_findings = []
@@ -235,22 +217,20 @@ def classify_text(text):
             )
 
             if key not in seen:
+
                 seen.add(key)
                 unique_findings.append(finding)
 
         findings = unique_findings
 
+    # Sort findings by their text position
     findings.sort(key=lambda item: item["start"])
 
     return findings
 
 
-# ==========================================
-# 9. INDIVIDUAL RISK CALCULATION
-# ==========================================
-
+# Calculate risk for each finding
 def calculate_risk(findings):
-    """Calculate risk score for each sensitive finding."""
 
     if not isinstance(findings, list):
         raise TypeError("Findings must be provided as a list.")
@@ -271,14 +251,11 @@ def calculate_risk(findings):
     return risk_results
 
 
-# ==========================================
-# 10. DOCUMENT RISK CALCULATION
-# ==========================================
-
+# Calculate overall document risk
 def calculate_document_risk(risk_results):
-    """Calculate overall document risk."""
 
     if not risk_results:
+
         return {
             "risk_score": 0,
             "risk_level": "None",
@@ -299,28 +276,22 @@ def calculate_document_risk(risk_results):
     }
 
 
-# ==========================================
-# 11. CATEGORY SUMMARY
-# ==========================================
-
+# Generate category statistics
 def get_category_summary(findings):
-    """Count sensitive findings by category."""
 
     summary = {}
 
     for finding in findings:
+
         category = finding["category"]
+
         summary[category] = summary.get(category, 0) + 1
 
     return summary
 
 
-# ==========================================
-# 12. COMPLETE CLASSIFICATION SUMMARY
-# ==========================================
-
+# Generate complete classification summary
 def get_classification_summary(text):
-    """Generate complete classification and risk summary."""
 
     findings = classify_text(text)
 
@@ -335,24 +306,33 @@ def get_classification_summary(text):
     }
 
 
-# ==========================================
-# 13. MAIN TEST
-# ==========================================
-
+# Run classifier tests
 if __name__ == "__main__":
 
     sample_text = """
     Name: Ali
+
     CNIC: 35202-1234567-1
+
     Email: test.user123@gmail.com
+
     Phone: 03001234567
+
     International Phone: +923001234567
+
     Password: MySecret123
 
     DOB: 15/08/2004
+
     Birth Date: 15-08-2004
+
     ISO Date: 2004-08-15
+
     Invalid Date: 35/15/2004
+
+    Test Card: 4111 1111 1111 1111
+
+    Invalid Card: 4111 1111 1111 1112
     """
 
     results = get_classification_summary(sample_text)
