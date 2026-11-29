@@ -1,5 +1,6 @@
 
 import re
+import ipaddress
 from datetime import datetime
 
 
@@ -89,6 +90,11 @@ SENSITIVE_PATTERNS = {
         )"""
     },
 
+    "IPv4 Address": {
+        "category": "Personal Identifiable Information",
+        "pattern": r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])"
+    },
+
     "Date of Birth": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)"
@@ -105,6 +111,7 @@ RISK_LEVELS = {
     "API Key": 100,
     "Email": 45,
     "Phone Number": 50,
+    "IPv4 Address": 60,
     "Date of Birth": 70
 }
 
@@ -172,6 +179,34 @@ def is_valid_bank_account(value, iban=None):
     digits = re.sub(r"\D", "", value)
 
     return 10 <= len(digits) <= 20
+
+
+# Validate IPv4 address
+def is_valid_ipv4(address):
+
+    try:
+        ipaddress.IPv4Address(address)
+        return True
+
+    except ipaddress.AddressValueError:
+        return False
+
+
+# Identify IPv4 address type
+def get_ip_type(address):
+
+    ip = ipaddress.IPv4Address(address)
+
+    if ip.is_loopback:
+        return "Loopback"
+
+    elif ip.is_private:
+        return "Private"
+
+    elif ip.is_global:
+        return "Public"
+
+    return "Reserved or Special Purpose"
 
 
 # Validate date formats
@@ -274,7 +309,7 @@ def classify_text(text):
                 ):
                     continue
 
-            # Extract only password value
+            # Extract password value
             if label == "Password":
 
                 value = extract_password(match)
@@ -285,7 +320,7 @@ def classify_text(text):
                 start = match.start() + match.group().rfind(value)
                 end = start + len(value)
 
-            # Extract only API key or token value
+            # Extract API key or token
             if label == "API Key":
 
                 value = extract_api_key(match)
@@ -302,6 +337,12 @@ def classify_text(text):
                 if not is_valid_credit_card(value):
                     continue
 
+            # Validate IPv4
+            if label == "IPv4 Address":
+
+                if not is_valid_ipv4(value):
+                    continue
+
             # Validate date
             if label == "Date of Birth":
 
@@ -315,6 +356,9 @@ def classify_text(text):
                 "start": start,
                 "end": end
             }
+
+            if label == "IPv4 Address":
+                finding["ip_type"] = get_ip_type(value)
 
             if CLASSIFIER_CONFIG["enable_confidence_scores"]:
                 finding["confidence"] = 0.95
@@ -436,16 +480,15 @@ if __name__ == "__main__":
     DB_PASSWORD=DatabaseSecret123
 
     API_KEY: demo_api_key_123456789
-    SECRET_KEY: demo_secret_987654321
-    ACCESS_TOKEN: demo_access_token_123456
     AWS_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE
-    AWS_SECRET_ACCESS_KEY: demoAWSsecret123456789
     Authorization: Bearer demoBearerToken123456789
-    GitHub Token: ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456
-    GitHub Fine-grained Token: github_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456
 
-    Test Card: 4111 1111 1111 1111
-    Bank Account: 123456789012
+    Private IP: 192.168.1.10
+    Loopback IP: 127.0.0.1
+    Public IP: 8.8.8.8
+
+    Invalid IP: 999.999.999.999
+    Invalid IP: 192.168.1.999
     """
 
     results = get_classification_summary(sample_text)
