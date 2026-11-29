@@ -20,7 +20,7 @@ SENSITIVE_CATEGORIES = {
     "Personal Identifiable Information": [
         "CNIC",
         "Date of Birth",
-        "IP Address"
+        "IPv4 Address"
     ],
     "Contact Information": [
         "Email",
@@ -41,7 +41,7 @@ SENSITIVE_CATEGORIES = {
 }
 
 
-# Sensitive information detection patterns
+# Sensitive information patterns
 SENSITIVE_PATTERNS = {
 
     "CNIC": {
@@ -120,6 +120,43 @@ RISK_LEVELS = {
     "Confidential Data": 85,
     "Date of Birth": 70
 }
+
+
+# Compile all patterns once
+def compile_detection_patterns():
+
+    compiled_patterns = {}
+
+    for label, details in SENSITIVE_PATTERNS.items():
+
+        try:
+            compiled_patterns[label] = re.compile(
+                details["pattern"]
+            )
+
+        except re.error as error:
+            raise ValueError(
+                f"Invalid detection pattern for {label}: {error}"
+            ) from error
+
+    return compiled_patterns
+
+
+# Central compiled pattern collection
+COMPILED_PATTERNS = compile_detection_patterns()
+
+
+# Unified pattern matching engine
+def find_sensitive_matches(text):
+
+    if not isinstance(text, str):
+        raise TypeError("Input must be a string.")
+
+    for label, compiled_pattern in COMPILED_PATTERNS.items():
+
+        for match in compiled_pattern.finditer(text):
+
+            yield label, match
 
 
 # Validate credit card using Luhn Algorithm
@@ -252,7 +289,12 @@ def extract_password(match):
 # Extract API key or token value
 def extract_api_key(match):
 
-    for group_name in ["assigned", "aws", "github", "bearer"]:
+    for group_name in [
+        "assigned",
+        "aws",
+        "github",
+        "bearer"
+    ]:
 
         value = match.group(group_name)
 
@@ -280,7 +322,119 @@ def get_risk_level(score):
     return "None"
 
 
-# Detect sensitive information
+# Extract correct sensitive value and its position
+def extract_finding_value(label, match):
+
+    value = match.group()
+    start = match.start()
+    end = match.end()
+
+    if label == "Bank Account":
+
+        if match.group("value") is not None:
+            value = match.group("value")
+            start, end = match.span("value")
+
+        elif match.group("iban") is not None:
+            value = match.group("iban")
+            start, end = match.span("iban")
+
+    elif label == "Password":
+
+        value = extract_password(match)
+
+        if value is None:
+            return None
+
+        start = match.start() + match.group().rfind(value)
+        end = start + len(value)
+
+    elif label == "API Key":
+
+        value = extract_api_key(match)
+
+        if value is None:
+            return None
+
+        start = match.start() + match.group().rfind(value)
+        end = start + len(value)
+
+    return {
+        "value": value,
+        "start": start,
+        "end": end
+    }
+
+
+# Validate detected sensitive values
+def validate_finding(label, value, match):
+
+    if label == "Credit Card":
+        return is_valid_credit_card(value)
+
+    if label == "Bank Account":
+
+        return is_valid_bank_account(
+            value,
+            iban=match.group("iban")
+        )
+
+    if label == "IPv4 Address":
+        return is_valid_ipv4(value)
+
+    if label == "Date of Birth":
+        return is_valid_date(value)
+
+    return True
+
+
+# Build a standardized finding
+def build_finding(label, details, extracted):
+
+    finding = {
+        "type": label,
+        "category": details["category"],
+        "value": extracted["value"]
+    }
+
+    if CLASSIFIER_CONFIG["enable_position_tracking"]:
+
+        finding["start"] = extracted["start"]
+        finding["end"] = extracted["end"]
+
+    if CLASSIFIER_CONFIG["enable_confidence_scores"]:
+        finding["confidence"] = 0.95
+
+    if label == "IPv4 Address":
+        finding["ip_type"] = get_ip_type(extracted["value"])
+
+    return finding
+
+
+# Remove duplicate findings
+def remove_duplicate_findings(findings):
+
+    unique_findings = []
+    seen = set()
+
+    for finding in findings:
+
+        key = (
+            finding["type"],
+            finding.get("start"),
+            finding.get("end"),
+            finding["value"]
+        )
+
+        if key not in seen:
+
+            seen.add(key)
+            unique_findings.append(finding)
+
+    return unique_findings
+
+
+# Unified sensitive information classification
 def classify_text(text):
 
     if not isinstance(text, str):
@@ -288,110 +442,41 @@ def classify_text(text):
 
     findings = []
 
-    for label, details in SENSITIVE_PATTERNS.items():
+    # Use centralized pattern matching engine
+    for label, match in find_sensitive_matches(text):
 
-        pattern = details["pattern"]
+        details = SENSITIVE_PATTERNS[label]
 
-        for match in re.finditer(pattern, text):
+        extracted = extract_finding_value(label, match)
 
-            value = match.group()
-            start = match.start()
-            end = match.end()
+        if extracted is None:
+            continue
 
-            # Extract bank account value
-            if label == "Bank Account":
+        if not validate_finding(
+            label,
+            extracted["value"],
+            match
+        ):
+            continue
 
-                if match.group("value") is not None:
-                    value = match.group("value")
-                    start, end = match.span("value")
+        finding = build_finding(
+            label,
+            details,
+            extracted
+        )
 
-                elif match.group("iban") is not None:
-                    value = match.group("iban")
-                    start, end = match.span("iban")
+        findings.append(finding)
 
-                if not is_valid_bank_account(
-                    value,
-                    iban=match.group("iban")
-                ):
-                    continue
-
-            # Extract password value
-            if label == "Password":
-
-                value = extract_password(match)
-
-                if not value:
-                    continue
-
-                start = match.start() + match.group().rfind(value)
-                end = start + len(value)
-
-            # Extract API key or token
-            if label == "API Key":
-
-                value = extract_api_key(match)
-
-                if not value:
-                    continue
-
-                start = match.start() + match.group().rfind(value)
-                end = start + len(value)
-
-            # Validate credit card
-            if label == "Credit Card":
-
-                if not is_valid_credit_card(value):
-                    continue
-
-            # Validate IPv4
-            if label == "IPv4 Address":
-
-                if not is_valid_ipv4(value):
-                    continue
-
-            # Validate date
-            if label == "Date of Birth":
-
-                if not is_valid_date(value):
-                    continue
-
-            finding = {
-                "type": label,
-                "category": details["category"],
-                "value": value,
-                "start": start,
-                "end": end
-            }
-
-            if label == "IPv4 Address":
-                finding["ip_type"] = get_ip_type(value)
-
-            if CLASSIFIER_CONFIG["enable_confidence_scores"]:
-                finding["confidence"] = 0.95
-
-            findings.append(finding)
-
-    # Remove duplicate findings
+    # Remove duplicates when enabled
     if CLASSIFIER_CONFIG["remove_duplicate_findings"]:
+        findings = remove_duplicate_findings(findings)
 
-        unique_findings = []
-        seen = set()
+    # Sort by position when tracking is enabled
+    if CLASSIFIER_CONFIG["enable_position_tracking"]:
 
-        for finding in findings:
-
-            key = (
-                finding["type"],
-                finding["start"],
-                finding["end"]
-            )
-
-            if key not in seen:
-                seen.add(key)
-                unique_findings.append(finding)
-
-        findings = unique_findings
-
-    findings.sort(key=lambda item: item["start"])
+        findings.sort(
+            key=lambda item: item["start"]
+        )
 
     return findings
 
@@ -408,7 +493,10 @@ def calculate_risk(findings):
 
         result = finding.copy()
 
-        score = RISK_LEVELS.get(result["type"], 30)
+        score = RISK_LEVELS.get(
+            result["type"],
+            30
+        )
 
         result["risk_score"] = score
         result["risk_level"] = get_risk_level(score)
@@ -434,7 +522,9 @@ def calculate_document_risk(risk_results):
         for item in risk_results
     ]
 
-    average_score = round(sum(scores) / len(scores))
+    average_score = round(
+        sum(scores) / len(scores)
+    )
 
     return {
         "risk_score": average_score,
@@ -478,22 +568,30 @@ if __name__ == "__main__":
 
     sample_text = """
     CNIC: 35202-1234567-1
+
     Email: test.user123@gmail.com
+
     Phone: 03001234567
+
     DOB: 15/08/2004
 
     Password: MySecret123
+
     API_KEY: demo_api_key_123456789
 
     Private IP: 192.168.1.10
 
+    Public IP: 8.8.8.8
+
+    Invalid IP: 999.999.999.999
+
+    Bank Account: 123456789012
+
+    Test Card: 4111 1111 1111 1111
+
     Document Status: CONFIDENTIAL
-    STRICTLY CONFIDENTIAL
+
     INTERNAL USE ONLY
-    RESTRICTED
-    CLASSIFIED
-    DO NOT DISTRIBUTE
-    PRIVATE DOCUMENT
     """
 
     results = get_classification_summary(sample_text)
@@ -511,3 +609,6 @@ if __name__ == "__main__":
 
     print("\nCategory Summary:")
     print(results["category_summary"])
+
+    print("\nCompiled Patterns:")
+    print(len(COMPILED_PATTERNS))
