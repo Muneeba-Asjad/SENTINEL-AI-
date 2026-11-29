@@ -42,6 +42,7 @@ SENSITIVE_CATEGORIES = {
 
 # Sensitive information detection patterns
 SENSITIVE_PATTERNS = {
+
     "CNIC": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)\d{5}-\d{7}-\d(?!\d)"
@@ -74,7 +75,18 @@ SENSITIVE_PATTERNS = {
 
     "API Key": {
         "category": "Credentials and Secrets",
-        "pattern": r"(?i)\b(?:api[_-]?key|secret[_-]?key|access[_-]?token)\s*[:=]\s*[^\s,;]+"
+        "pattern": r"""(?ix)
+        \b(?:
+            (?:api[_-]?key|secret[_-]?key|access[_-]?token|
+               aws_secret_access_key|aws_access_key_id)
+            \b\s*[:=]\s*["']?(?P<assigned>[A-Za-z0-9_./+=-]{8,})
+            |
+            (?P<aws>AKIA[0-9A-Z]{16})
+            |
+            (?P<github>gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255})
+            |
+            bearer\s+(?P<bearer>[A-Za-z0-9._~+/=-]{12,})
+        )"""
     },
 
     "Date of Birth": {
@@ -185,13 +197,26 @@ def is_valid_date(date_string):
     return False
 
 
-# Extract password value from regex match
+# Extract password value
 def extract_password(match):
 
     for group in match.groups():
 
         if group is not None:
             return group
+
+    return None
+
+
+# Extract API key or token value
+def extract_api_key(match):
+
+    for group_name in ["assigned", "aws", "github", "bearer"]:
+
+        value = match.group(group_name)
+
+        if value is not None:
+            return value
 
     return None
 
@@ -257,7 +282,17 @@ def classify_text(text):
                 if not value:
                     continue
 
-                # Find exact position of extracted password
+                start = match.start() + match.group().rfind(value)
+                end = start + len(value)
+
+            # Extract only API key or token value
+            if label == "API Key":
+
+                value = extract_api_key(match)
+
+                if not value:
+                    continue
+
                 start = match.start() + match.group().rfind(value)
                 end = start + len(value)
 
@@ -398,15 +433,18 @@ if __name__ == "__main__":
     DOB: 15/08/2004
 
     Password: MySecret123
-    password=AnotherSecret456
-    passwd: OldSecret789
-    pwd: SimpleSecret
-    DB_PASSWORD="Database Secret 123"
-    user_password='User Secret 456'
+    DB_PASSWORD=DatabaseSecret123
+
+    API_KEY: demo_api_key_123456789
+    SECRET_KEY: demo_secret_987654321
+    ACCESS_TOKEN: demo_access_token_123456
+    AWS_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE
+    AWS_SECRET_ACCESS_KEY: demoAWSsecret123456789
+    Authorization: Bearer demoBearerToken123456789
+    GitHub Token: ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456
+    GitHub Fine-grained Token: github_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456
 
     Test Card: 4111 1111 1111 1111
-    Invalid Card: 4111 1111 1111 1112
-
     Bank Account: 123456789012
     """
 
