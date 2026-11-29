@@ -40,7 +40,7 @@ SENSITIVE_CATEGORIES = {
 }
 
 
-# Sensitive information detection patterns
+# Detection patterns
 SENSITIVE_PATTERNS = {
 
     "CNIC": {
@@ -121,7 +121,7 @@ RISK_LEVELS = {
 }
 
 
-# Validate classifier categories and patterns
+# Validate classifier configuration
 def validate_classifier_configuration():
 
     errors = []
@@ -186,10 +186,7 @@ def compile_detection_patterns():
     return compiled_patterns
 
 
-# Validate configuration at startup
 validate_classifier_configuration()
-
-# Compile all detection patterns
 COMPILED_PATTERNS = compile_detection_patterns()
 
 
@@ -205,7 +202,7 @@ def find_sensitive_matches(text):
             yield label, match
 
 
-# Credit card validation using Luhn Algorithm
+# Credit card validation
 def is_valid_credit_card(number):
 
     if re.fullmatch(r"\d{5}-\d{7}-\d", number):
@@ -233,7 +230,7 @@ def is_valid_credit_card(number):
     return total % 10 == 0
 
 
-# Pakistan IBAN validation using MOD-97
+# Pakistan IBAN validation
 def is_valid_iban(iban):
 
     iban = re.sub(r"\s+", "", iban).upper()
@@ -248,7 +245,6 @@ def is_valid_iban(iban):
 
         if character.isalpha():
             converted += str(ord(character) - 55)
-
         else:
             converted += character
 
@@ -282,7 +278,7 @@ def is_valid_ipv4(address):
         return False
 
 
-# Identify IP address type
+# IP address classification
 def get_ip_type(address):
 
     ip = ipaddress.IPv4Address(address)
@@ -322,7 +318,7 @@ def is_valid_date(date_string):
     return False
 
 
-# Extract password value
+# Password extraction
 def extract_password(match):
 
     for group in match.groups():
@@ -333,15 +329,10 @@ def extract_password(match):
     return None
 
 
-# Extract API key value
+# API key extraction
 def extract_api_key(match):
 
-    for group_name in [
-        "assigned",
-        "aws",
-        "github",
-        "bearer"
-    ]:
+    for group_name in ["assigned", "aws", "github", "bearer"]:
 
         value = match.group(group_name)
 
@@ -351,7 +342,7 @@ def extract_api_key(match):
     return None
 
 
-# Risk severity classification
+# Risk severity
 def get_risk_level(score):
 
     if score >= 80:
@@ -369,7 +360,7 @@ def get_risk_level(score):
     return "None"
 
 
-# Extract detected value and its position
+# Extract sensitive value and original position
 def extract_finding_value(label, match):
 
     value = match.group()
@@ -413,7 +404,7 @@ def extract_finding_value(label, match):
     }
 
 
-# Validate detected finding
+# Validate finding
 def validate_finding(label, value, match):
 
     if label == "Credit Card":
@@ -434,8 +425,50 @@ def validate_finding(label, value, match):
     return True
 
 
+# Calculate line and column positions
+def get_text_position(text, character_index):
+
+    if not isinstance(text, str):
+        raise TypeError("Text must be a string.")
+
+    if not isinstance(character_index, int):
+        raise TypeError("Character index must be an integer.")
+
+    if not 0 <= character_index <= len(text):
+        raise ValueError("Character index is outside the text.")
+
+    line_number = text.count("\n", 0, character_index) + 1
+
+    last_newline = text.rfind("\n", 0, character_index)
+
+    column_number = character_index - last_newline
+
+    return {
+        "line": line_number,
+        "column": column_number
+    }
+
+
+# Add exact location information to finding
+def add_position_details(text, finding):
+
+    start = finding["start"]
+    end = finding["end"]
+
+    start_position = get_text_position(text, start)
+    end_position = get_text_position(text, end)
+
+    finding["line"] = start_position["line"]
+    finding["column"] = start_position["column"]
+
+    finding["end_line"] = end_position["line"]
+    finding["end_column"] = end_position["column"]
+
+    return finding
+
+
 # Build standardized finding
-def build_finding(label, details, extracted):
+def build_finding(label, details, extracted, text):
 
     finding = {
         "type": label,
@@ -444,8 +477,14 @@ def build_finding(label, details, extracted):
     }
 
     if CLASSIFIER_CONFIG["enable_position_tracking"]:
+
         finding["start"] = extracted["start"]
         finding["end"] = extracted["end"]
+
+        finding = add_position_details(
+            text,
+            finding
+        )
 
     if CLASSIFIER_CONFIG["enable_confidence_scores"]:
         finding["confidence"] = 0.95
@@ -502,9 +541,14 @@ def classify_text(text):
         ):
             continue
 
-        findings.append(
-            build_finding(label, details, extracted)
+        finding = build_finding(
+            label,
+            details,
+            extracted,
+            text
         )
+
+        findings.append(finding)
 
     if CLASSIFIER_CONFIG["remove_duplicate_findings"]:
         findings = remove_duplicate_findings(findings)
@@ -515,7 +559,7 @@ def classify_text(text):
     return findings
 
 
-# Calculate risk for every finding
+# Calculate risk
 def calculate_risk(findings):
 
     if not isinstance(findings, list):
@@ -540,11 +584,10 @@ def calculate_risk(findings):
     return risk_results
 
 
-# Calculate overall document risk
+# Calculate document risk
 def calculate_document_risk(risk_results):
 
     if not risk_results:
-
         return {
             "risk_score": 0,
             "risk_level": "None",
@@ -556,9 +599,7 @@ def calculate_document_risk(risk_results):
         for item in risk_results
     ]
 
-    average_score = round(
-        sum(scores) / len(scores)
-    )
+    average_score = round(sum(scores) / len(scores))
 
     return {
         "risk_score": average_score,
@@ -567,7 +608,7 @@ def calculate_document_risk(risk_results):
     }
 
 
-# Generate category statistics
+# Category statistics
 def get_category_summary(findings):
 
     summary = {}
@@ -581,59 +622,65 @@ def get_category_summary(findings):
     return summary
 
 
-# Generate complete classification summary
+# Complete classification summary
 def get_classification_summary(text):
 
     findings = classify_text(text)
 
     risk_results = calculate_risk(findings)
 
-    document_risk = calculate_document_risk(risk_results)
-
     return {
         "findings": risk_results,
         "category_summary": get_category_summary(findings),
-        "document_risk": document_risk
+        "document_risk": calculate_document_risk(risk_results)
     }
 
 
-# Run classifier
+# Test classifier
 if __name__ == "__main__":
 
-    sample_text = """
-    CNIC: 35202-1234567-1
-    Email: test.user123@gmail.com
-    Phone: 03001234567
-    DOB: 15/08/2004
-    Password: MySecret123
-    API_KEY: demo_api_key_123456789
-    Private IP: 192.168.1.10
-    Public IP: 8.8.8.8
-    Invalid IP: 999.999.999.999
-    Bank Account: 123456789012
-    Test Card: 4111 1111 1111 1111
-    Document Status: CONFIDENTIAL
-    INTERNAL USE ONLY
-    """
+    sample_text = """SENTINEL AI TEST DOCUMENT
 
-    print("Category Configuration Valid:",
+Name: Test User
+CNIC: 35202-1234567-1
+Email: test.user123@gmail.com
+Phone: 03001234567
+
+Account Password: MySecret123
+API_KEY: demo_api_key_123456789
+
+Private IP: 192.168.1.10
+Public IP: 8.8.8.8
+
+DOB: 15/08/2004
+
+Document Status: CONFIDENTIAL
+INTERNAL USE ONLY
+"""
+
+    print("Category Configuration:",
           validate_classifier_configuration())
 
     results = get_classification_summary(sample_text)
 
-    print("\nSENTINEL AI - CLASSIFIER TEST")
-    print("=" * 45)
-
-    print("\nDetected Sensitive Information:")
+    print("\nSENTINEL AI - POSITION TRACKING TEST")
+    print("=" * 50)
 
     for finding in results["findings"]:
-        print(finding)
+
+        print(
+            f"\nType: {finding['type']}"
+            f"\nValue: {finding['value']}"
+            f"\nStart: {finding.get('start')}"
+            f"\nEnd: {finding.get('end')}"
+            f"\nLine: {finding.get('line')}"
+            f"\nColumn: {finding.get('column')}"
+            f"\nEnd Line: {finding.get('end_line')}"
+            f"\nEnd Column: {finding.get('end_column')}"
+        )
 
     print("\nDocument Risk:")
     print(results["document_risk"])
 
     print("\nCategory Summary:")
     print(results["category_summary"])
-
-    print("\nCompiled Patterns:")
-    print(len(COMPILED_PATTERNS))
