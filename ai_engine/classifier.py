@@ -33,3 +33,8 @@ SENSITIVE_CATEGORIES = {
         "Confidential Data"
     ]
 }
+
+"CNIC": {
+    "category": "Personal Identifiable Information",
+    "pattern": r"(?<!\d)\d{5}-\d{7}-\d(?!\d)"
+},
