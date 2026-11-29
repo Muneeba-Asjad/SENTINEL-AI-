@@ -2,6 +2,7 @@
 import re
 from datetime import datetime
 
+
 # Classifier configuration
 CLASSIFIER_CONFIG = {
     "min_risk_score": 0,
@@ -11,6 +12,7 @@ CLASSIFIER_CONFIG = {
     "remove_duplicate_findings": True,
     "supported_language": "en"
 }
+
 
 # Sensitive information categories
 SENSITIVE_CATEGORIES = {
@@ -37,6 +39,7 @@ SENSITIVE_CATEGORIES = {
     ]
 }
 
+
 # Sensitive information detection patterns
 SENSITIVE_PATTERNS = {
     "CNIC": {
@@ -59,6 +62,11 @@ SENSITIVE_PATTERNS = {
         "pattern": r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"
     },
 
+    "Bank Account": {
+        "category": "Financial Information",
+        "pattern": r"(?i)\b(?:(?:bank\s+account|account\s+number|account\s+no\.?)\s*[:#=-]?\s*(?P<value>\d(?:[\s-]?\d){9,19})|(?P<iban>PK\d{2}[A-Z]{4}\d{16}))\b"
+    },
+
     "Password": {
         "category": "Credentials and Secrets",
         "pattern": r"(?i)\b(?:password|passwd|pwd)\s*[:=]\s*[^\s,;]+"
@@ -75,10 +83,12 @@ SENSITIVE_PATTERNS = {
     }
 }
 
-# Risk scores for sensitive information
+
+# Risk scores
 RISK_LEVELS = {
     "CNIC": 90,
     "Credit Card": 95,
+    "Bank Account": 90,
     "Password": 100,
     "API Key": 100,
     "Email": 45,
@@ -90,22 +100,17 @@ RISK_LEVELS = {
 # Validate credit card using Luhn Algorithm
 def is_valid_credit_card(number):
 
-    # Reject CNIC format
     if re.fullmatch(r"\d{5}-\d{7}-\d", number):
         return False
 
-    # Remove spaces and hyphens
     digits = re.sub(r"\D", "", number)
 
-    # Card numbers must contain 13 to 19 digits
     if not 13 <= len(digits) <= 19:
         return False
 
-    # Apply Luhn Algorithm
     total = 0
-    reverse_digits = digits[::-1]
 
-    for index, digit in enumerate(reverse_digits):
+    for index, digit in enumerate(digits[::-1]):
 
         value = int(digit)
 
@@ -118,6 +123,44 @@ def is_valid_credit_card(number):
         total += value
 
     return total % 10 == 0
+
+
+# Validate Pakistan IBAN using MOD-97
+def is_valid_iban(iban):
+
+    iban = re.sub(r"\s+", "", iban).upper()
+
+    if not re.fullmatch(r"PK\d{2}[A-Z]{4}\d{16}", iban):
+        return False
+
+    rearranged = iban[4:] + iban[:4]
+
+    converted = ""
+
+    for character in rearranged:
+
+        if character.isalpha():
+            converted += str(ord(character) - 55)
+        else:
+            converted += character
+
+    remainder = 0
+
+    for digit in converted:
+        remainder = (remainder * 10 + int(digit)) % 97
+
+    return remainder == 1
+
+
+# Validate bank account candidates
+def is_valid_bank_account(value, iban=None):
+
+    if iban:
+        return is_valid_iban(iban)
+
+    digits = re.sub(r"\D", "", value)
+
+    return 10 <= len(digits) <= 20
 
 
 # Validate date formats
@@ -161,7 +204,7 @@ def get_risk_level(score):
     return "None"
 
 
-# Detect sensitive information in text
+# Detect sensitive information
 def classify_text(text):
 
     if not isinstance(text, str):
@@ -176,6 +219,25 @@ def classify_text(text):
         for match in re.finditer(pattern, text):
 
             value = match.group()
+            start = match.start()
+            end = match.end()
+
+            # Extract only the bank account value
+            if label == "Bank Account":
+
+                if match.group("value") is not None:
+                    value = match.group("value")
+                    start, end = match.span("value")
+
+                elif match.group("iban") is not None:
+                    value = match.group("iban")
+                    start, end = match.span("iban")
+
+                if not is_valid_bank_account(
+                    value,
+                    iban=match.group("iban")
+                ):
+                    continue
 
             # Validate credit card candidates
             if label == "Credit Card":
@@ -193,8 +255,8 @@ def classify_text(text):
                 "type": label,
                 "category": details["category"],
                 "value": value,
-                "start": match.start(),
-                "end": match.end()
+                "start": start,
+                "end": end
             }
 
             if CLASSIFIER_CONFIG["enable_confidence_scores"]:
@@ -217,13 +279,11 @@ def classify_text(text):
             )
 
             if key not in seen:
-
                 seen.add(key)
                 unique_findings.append(finding)
 
         findings = unique_findings
 
-    # Sort findings by their text position
     findings.sort(key=lambda item: item["start"])
 
     return findings
@@ -318,21 +378,19 @@ if __name__ == "__main__":
 
     Phone: 03001234567
 
-    International Phone: +923001234567
-
     Password: MySecret123
 
     DOB: 15/08/2004
 
-    Birth Date: 15-08-2004
-
-    ISO Date: 2004-08-15
-
-    Invalid Date: 35/15/2004
-
     Test Card: 4111 1111 1111 1111
 
     Invalid Card: 4111 1111 1111 1112
+
+    Bank Account: 123456789012
+
+    Account Number: 987654321098
+
+    Pakistan IBAN: PK36SCBL0000001123456702
     """
 
     results = get_classification_summary(sample_text)
