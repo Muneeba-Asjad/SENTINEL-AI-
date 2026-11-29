@@ -834,28 +834,118 @@ def calculate_risk(findings):
 # ============================================================
 
 def calculate_document_risk(risk_results):
+    """
+    Calculate an overall document risk score using:
+    - Highest individual finding risk
+    - Severity-weighted average risk
+    - Number of detected findings
+    - Number of Critical findings
+
+    Critical/High findings also establish minimum document severity so that
+    a dangerous single finding is not hidden by a low average.
+    """
 
     if not risk_results:
-
         return {
             "risk_score": 0,
             "risk_level": "Low",
-            "total_findings": 0
+            "total_findings": 0,
+            "highest_individual_risk": 0,
+            "average_risk": 0,
+            "critical_findings": 0,
+            "high_findings": 0,
+            "risk_factors": ["No sensitive information was detected."]
         }
 
-    total_risk = sum(
-        finding["risk_score"]
-        for finding in risk_results
+    scores = [
+        max(0, min(100, int(item.get("risk_score", 0))))
+        for item in risk_results
+    ]
+
+    highest_risk = max(scores)
+    average_risk = round(sum(scores) / len(scores))
+
+    # Higher-severity findings contribute more to the weighted average.
+    severity_weights = {
+        "Critical": 2.0,
+        "High": 1.5,
+        "Medium": 1.0,
+        "Low": 0.75
+    }
+
+    weighted_total = 0.0
+    total_weight = 0.0
+
+    for finding, score in zip(risk_results, scores):
+        level = finding.get("risk_level", get_risk_level(score))
+        weight = severity_weights.get(level, 1.0)
+        weighted_total += score * weight
+        total_weight += weight
+
+    weighted_average = (
+        weighted_total / total_weight if total_weight else 0
     )
 
-    average_risk = round(
-        total_risk / len(risk_results)
+    total_findings = len(risk_results)
+    critical_count = sum(
+        1 for score in scores if score >= 90
     )
+    high_count = sum(
+        1 for score in scores if 70 <= score < 90
+    )
+
+    # Finding volume adds up to 15 points; Critical findings add up to 10.
+    volume_component = min(100, max(0, total_findings - 1) * 10)
+    critical_component = min(100, critical_count * 25)
+
+    combined_score = (
+        highest_risk * 0.40
+        + weighted_average * 0.35
+        + volume_component * 0.15
+        + critical_component * 0.10
+    )
+
+    # The combined score must not fall below its severity-weighted average.
+    combined_score = max(combined_score, weighted_average)
+
+    # A Critical or High finding must not be hidden by a low document average.
+    if critical_count:
+        combined_score = max(combined_score, 90)
+    elif high_count:
+        combined_score = max(combined_score, 70)
+
+    minimum = CLASSIFIER_CONFIG["min_risk_score"]
+    maximum = CLASSIFIER_CONFIG["max_risk_score"]
+    document_score = round(max(minimum, min(maximum, combined_score)))
+
+    risk_factors = [
+        f"Highest individual finding risk: {highest_risk}/100.",
+        f"Severity-weighted average risk: {round(weighted_average)}/100.",
+        f"Total sensitive findings: {total_findings}.",
+        f"Finding-volume contribution: {round(volume_component * 0.15, 1)} points.",
+        f"Critical findings detected: {critical_count}."
+    ]
+
+    if critical_count:
+        risk_factors.append(
+            "At least one Critical finding was detected; document risk is therefore Critical."
+        )
+    elif high_count:
+        risk_factors.append(
+            "At least one High finding was detected; document risk cannot be lower than High."
+        )
 
     return {
-        "risk_score": average_risk,
-        "risk_level": get_risk_level(average_risk),
-        "total_findings": len(risk_results)
+        "risk_score": document_score,
+        "risk_level": get_risk_level(document_score),
+        "total_findings": total_findings,
+        "highest_individual_risk": highest_risk,
+        "average_risk": average_risk,
+        "weighted_average_risk": round(weighted_average),
+        "critical_findings": critical_count,
+        "high_findings": high_count,
+        "risk_factors": risk_factors,
+        "calculation_method": "Highest risk + severity-weighted average + finding volume + critical finding impact"
     }
 
 
