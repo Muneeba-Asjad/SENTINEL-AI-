@@ -1,5 +1,6 @@
 
 import re
+from datetime import datetime
 
 
 # ==========================================
@@ -46,11 +47,10 @@ SENSITIVE_CATEGORIES = {
 
 
 # ==========================================
-# 3. SENSITIVE INFORMATION DETECTION PATTERNS
+# 3. SENSITIVE INFORMATION PATTERNS
 # ==========================================
 
 SENSITIVE_PATTERNS = {
-
     "CNIC": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)\d{5}-\d{7}-\d(?!\d)"
@@ -61,7 +61,6 @@ SENSITIVE_PATTERNS = {
         "pattern": r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9._%+-])"
     },
 
-    # Improved Pakistani mobile number detection
     "Phone Number": {
         "category": "Contact Information",
         "pattern": r"(?<!\d)(?:(?:\+92|0092|0)[\s-]?)?3\d{2}[\s-]?\d{7}(?!\d)"
@@ -82,9 +81,10 @@ SENSITIVE_PATTERNS = {
         "pattern": r"(?i)\b(?:api[_-]?key|secret[_-]?key|access[_-]?token)\s*[:=]\s*[^\s,;]+"
     },
 
+    # Date detection supports multiple formats
     "Date of Birth": {
         "category": "Personal Identifiable Information",
-        "pattern": r"\b(?:0?[1-9]|[12][0-9]|3[01])[-/](?:0?[1-9]|1[0-2])[-/](?:19|20)\d{2}\b"
+        "pattern": r"(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)"
     }
 }
 
@@ -120,7 +120,6 @@ def is_valid_credit_card(number):
     reverse_digits = digits[::-1]
 
     for index, digit in enumerate(reverse_digits):
-
         value = int(digit)
 
         if index % 2 == 1:
@@ -135,7 +134,32 @@ def is_valid_credit_card(number):
 
 
 # ==========================================
-# 6. RISK SEVERITY LEVEL
+# 6. DATE OF BIRTH VALIDATION
+# ==========================================
+
+def is_valid_date(date_string):
+    """Validate date formats and reject impossible dates."""
+
+    formats = [
+        "%d/%m/%Y",
+        "%d-%m-%Y",
+        "%m/%d/%Y",
+        "%m-%d-%Y",
+        "%Y-%m-%d"
+    ]
+
+    for date_format in formats:
+        try:
+            datetime.strptime(date_string, date_format)
+            return True
+        except ValueError:
+            continue
+
+    return False
+
+
+# ==========================================
+# 7. RISK SEVERITY LEVEL
 # ==========================================
 
 def get_risk_level(score):
@@ -143,13 +167,10 @@ def get_risk_level(score):
 
     if score >= 80:
         return "Critical"
-
     elif score >= 60:
         return "High"
-
     elif score >= 40:
         return "Medium"
-
     elif score > 0:
         return "Low"
 
@@ -157,11 +178,11 @@ def get_risk_level(score):
 
 
 # ==========================================
-# 7. SENSITIVE DATA CLASSIFICATION
+# 8. SENSITIVE DATA CLASSIFICATION
 # ==========================================
 
 def classify_text(text):
-    """Find sensitive information in the supplied text."""
+    """Find sensitive information in supplied text."""
 
     if not isinstance(text, str):
         raise TypeError("Input must be a string.")
@@ -174,14 +195,22 @@ def classify_text(text):
 
         for match in re.finditer(pattern, text):
 
-            # Validate credit card numbers
-            if label == "Credit Card" and not is_valid_credit_card(match.group()):
-                continue
+            value = match.group()
+
+            # Credit card validation
+            if label == "Credit Card":
+                if not is_valid_credit_card(value):
+                    continue
+
+            # Date of birth validation
+            if label == "Date of Birth":
+                if not is_valid_date(value):
+                    continue
 
             finding = {
                 "type": label,
                 "category": details["category"],
-                "value": match.group(),
+                "value": value,
                 "start": match.start(),
                 "end": match.end()
             }
@@ -191,7 +220,7 @@ def classify_text(text):
 
             findings.append(finding)
 
-    # Remove duplicate findings
+    # Duplicate removal
     if CLASSIFIER_CONFIG["remove_duplicate_findings"]:
 
         unique_findings = []
@@ -217,7 +246,7 @@ def classify_text(text):
 
 
 # ==========================================
-# 8. INDIVIDUAL RISK CALCULATION
+# 9. INDIVIDUAL RISK CALCULATION
 # ==========================================
 
 def calculate_risk(findings):
@@ -243,14 +272,13 @@ def calculate_risk(findings):
 
 
 # ==========================================
-# 9. DOCUMENT RISK CALCULATION
+# 10. DOCUMENT RISK CALCULATION
 # ==========================================
 
 def calculate_document_risk(risk_results):
-    """Calculate the overall document risk score."""
+    """Calculate overall document risk."""
 
     if not risk_results:
-
         return {
             "risk_score": 0,
             "risk_level": "None",
@@ -272,7 +300,7 @@ def calculate_document_risk(risk_results):
 
 
 # ==========================================
-# 10. CATEGORY SUMMARY
+# 11. CATEGORY SUMMARY
 # ==========================================
 
 def get_category_summary(findings):
@@ -281,16 +309,14 @@ def get_category_summary(findings):
     summary = {}
 
     for finding in findings:
-
         category = finding["category"]
-
         summary[category] = summary.get(category, 0) + 1
 
     return summary
 
 
 # ==========================================
-# 11. COMPLETE CLASSIFICATION SUMMARY
+# 12. COMPLETE CLASSIFICATION SUMMARY
 # ==========================================
 
 def get_classification_summary(text):
@@ -310,7 +336,7 @@ def get_classification_summary(text):
 
 
 # ==========================================
-# 12. MAIN TEST
+# 13. MAIN TEST
 # ==========================================
 
 if __name__ == "__main__":
@@ -322,12 +348,17 @@ if __name__ == "__main__":
     Phone: 03001234567
     International Phone: +923001234567
     Password: MySecret123
+
+    DOB: 15/08/2004
+    Birth Date: 15-08-2004
+    ISO Date: 2004-08-15
+    Invalid Date: 35/15/2004
     """
 
     results = get_classification_summary(sample_text)
 
     print("\nSENTINEL AI - CLASSIFIER TEST")
-    print("=" * 40)
+    print("=" * 45)
 
     print("\nDetected Sensitive Information:")
 
