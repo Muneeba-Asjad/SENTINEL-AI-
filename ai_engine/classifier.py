@@ -95,6 +95,11 @@ SENSITIVE_PATTERNS = {
         "pattern": r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])"
     },
 
+    "Confidential Data": {
+        "category": "Confidential Information",
+        "pattern": r"(?i)\b(?:strictly\s+confidential|highly\s+confidential|confidential|internal\s+use\s+only|restricted|classified|do\s+not\s+distribute|private\s+document)\b"
+    },
+
     "Date of Birth": {
         "category": "Personal Identifiable Information",
         "pattern": r"(?<!\d)(?:\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)"
@@ -112,6 +117,7 @@ RISK_LEVELS = {
     "Email": 45,
     "Phone Number": 50,
     "IPv4 Address": 60,
+    "Confidential Data": 85,
     "Date of Birth": 70
 }
 
@@ -477,18 +483,17 @@ if __name__ == "__main__":
     DOB: 15/08/2004
 
     Password: MySecret123
-    DB_PASSWORD=DatabaseSecret123
-
     API_KEY: demo_api_key_123456789
-    AWS_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE
-    Authorization: Bearer demoBearerToken123456789
 
     Private IP: 192.168.1.10
-    Loopback IP: 127.0.0.1
-    Public IP: 8.8.8.8
 
-    Invalid IP: 999.999.999.999
-    Invalid IP: 192.168.1.999
+    Document Status: CONFIDENTIAL
+    STRICTLY CONFIDENTIAL
+    INTERNAL USE ONLY
+    RESTRICTED
+    CLASSIFIED
+    DO NOT DISTRIBUTE
+    PRIVATE DOCUMENT
     """
 
     results = get_classification_summary(sample_text)
