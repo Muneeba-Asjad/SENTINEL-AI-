@@ -42,7 +42,7 @@ SENSITIVE_PATTERNS = {
     },
     "Email": {
         "category": "Contact Information",
-        "pattern": r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
+        "pattern": r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9._%+-])"
     },
     "Phone Number": {
         "category": "Contact Information",
