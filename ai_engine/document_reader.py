@@ -7,7 +7,8 @@ Module: Document Reader
 
 Purpose:
     Extract text and metadata from PDF, DOCX and TXT documents.
-    Validate documents and prepare extracted content for AI analysis.
+    Validate uploaded documents before AI analysis.
+    Enforce secure file and extracted-text limits.
 """
 
 # ============================================================
@@ -21,6 +22,12 @@ import logging
 import pymupdf
 from docx import Document
 
+from ai_engine.upload_security import validate_uploaded_file
+from ai_engine.security_config import (
+    SECURITY_CONFIG,
+    validate_text_input
+)
+
 
 # ============================================================
 # 2. CONFIGURATION
@@ -29,6 +36,8 @@ from docx import Document
 SUPPORTED_FORMATS = [".pdf", ".docx", ".txt"]
 
 MAX_FILE_SIZE = 25 * 1024 * 1024  # 25 MB
+
+MAX_TEXT_LENGTH = SECURITY_CONFIG["MAX_TEXT_LENGTH"]
 
 
 # ============================================================
@@ -49,6 +58,13 @@ logger = logging.getLogger(__name__)
 
 def get_file_path(file_path):
     """Convert input path into a standard Path object."""
+
+    if not isinstance(file_path, (str, Path)):
+        raise TypeError("File path must be a string or Path.")
+
+    if not str(file_path).strip():
+        raise ValueError("File path cannot be empty.")
+
     return Path(file_path).expanduser()
 
 
@@ -68,7 +84,7 @@ def validate_file_exists(file_path):
 
     if not file_path.is_file():
         raise ValueError(
-            "Provided path is not a file."
+            "Provided path is not a regular file."
         )
 
     return True
@@ -115,17 +131,38 @@ def validate_file_size(file_path):
 
 
 def validate_file(file_path):
-    """Perform all basic document validations."""
+    """
+    Perform all document and upload security validations.
+
+    Uses the centralized upload security validator.
+    """
 
     file_path = get_file_path(file_path)
+
+    # Reject symbolic links before processing.
+    if file_path.is_symlink():
+        raise ValueError(
+            "Symbolic links are not allowed."
+        )
 
     validate_file_exists(file_path)
     validate_file_format(file_path)
     validate_file_not_empty(file_path)
     validate_file_size(file_path)
 
+    # Centralized security validation.
+    security_result = validate_uploaded_file(file_path)
+
+    if not security_result.get("valid"):
+        raise ValueError(
+            security_result.get(
+                "reason",
+                "Document failed security validation."
+            )
+        )
+
     logger.info(
-        "Document validation successful: %s",
+        "Document security validation successful: %s",
         file_path.name
     )
 
@@ -144,8 +181,7 @@ def read_txt(file_path):
     validate_file(file_path)
 
     try:
-        with open(
-            file_path,
+        with file_path.open(
             "r",
             encoding="utf-8-sig"
         ) as file:
@@ -194,10 +230,14 @@ def read_pdf(file_path):
     validate_file(file_path)
 
     try:
-
         extracted_text = []
 
         with pymupdf.open(file_path) as pdf_document:
+
+            if pdf_document.is_encrypted:
+                raise ValueError(
+                    "Encrypted PDF documents are not supported."
+                )
 
             for page_number, page in enumerate(
                 pdf_document,
@@ -215,6 +255,9 @@ def read_pdf(file_path):
         )
 
         return extracted_text
+
+    except ValueError:
+        raise
 
     except Exception as error:
 
@@ -240,12 +283,11 @@ def read_docx(file_path):
     validate_file(file_path)
 
     try:
-
         document = Document(file_path)
 
         extracted_text = []
 
-        # Extract paragraphs
+        # Extract paragraphs.
         for paragraph in document.paragraphs:
 
             if paragraph.text.strip():
@@ -254,7 +296,7 @@ def read_docx(file_path):
                     paragraph.text.strip()
                 )
 
-        # Extract tables
+        # Extract tables.
         for table in document.tables:
 
             for row in table.rows:
@@ -264,9 +306,10 @@ def read_docx(file_path):
                     for cell in row.cells
                 ]
 
-                extracted_text.append(
-                    " | ".join(row_text)
-                )
+                if any(row_text):
+                    extracted_text.append(
+                        " | ".join(row_text)
+                    )
 
         logger.info(
             "DOCX document read successfully: %s",
@@ -315,16 +358,28 @@ def normalize_text(text):
 # ============================================================
 
 def validate_extracted_content(text):
-    """Validate extracted document content."""
+    """
+    Validate extracted content.
+
+    Checks:
+        - Correct text type
+        - Non-empty content
+        - Maximum text length
+    """
 
     if not isinstance(text, str):
         raise TypeError(
             "Extracted content must be a string."
         )
 
-    if not text.strip():
+    validation = validate_text_input(text)
+
+    if not validation.get("valid"):
         raise ValueError(
-            "No readable text found in document."
+            validation.get(
+                "reason",
+                "Extracted document content is invalid."
+            )
         )
 
     logger.info(
@@ -410,29 +465,43 @@ def get_document_metadata(file_path):
         ).isoformat()
     }
 
-    # PDF metadata
+    # PDF metadata.
     if file_path.suffix.lower() == ".pdf":
 
-        with pymupdf.open(file_path) as pdf_document:
+        try:
+            with pymupdf.open(file_path) as pdf_document:
 
-            metadata["page_count"] = len(pdf_document)
+                metadata["page_count"] = len(pdf_document)
 
-            metadata["pdf_metadata"] = (
-                pdf_document.metadata
-            )
+                metadata["pdf_metadata"] = (
+                    pdf_document.metadata
+                )
 
-    # DOCX metadata
+        except Exception as error:
+
+            raise ValueError(
+                "Unable to extract PDF metadata."
+            ) from error
+
+    # DOCX metadata.
     elif file_path.suffix.lower() == ".docx":
 
-        document = Document(file_path)
+        try:
+            document = Document(file_path)
 
-        metadata["paragraph_count"] = len(
-            document.paragraphs
-        )
+            metadata["paragraph_count"] = len(
+                document.paragraphs
+            )
 
-        metadata["table_count"] = len(
-            document.tables
-        )
+            metadata["table_count"] = len(
+                document.tables
+            )
+
+        except Exception as error:
+
+            raise ValueError(
+                "Unable to extract DOCX metadata."
+            ) from error
 
     logger.info(
         "Document metadata extracted: %s",
@@ -482,18 +551,24 @@ def get_text_statistics(text):
 # ============================================================
 
 def extract_multiple_documents(file_paths):
-    """Extract text from multiple documents."""
+    """Extract text from multiple documents safely."""
+
+    if isinstance(file_paths, (str, Path)):
+        raise TypeError(
+            "Provide a list of document paths, not a single path."
+        )
 
     results = []
 
     for file_path in file_paths:
 
         try:
+            file_path = get_file_path(file_path)
 
             extracted_text = extract_text(file_path)
 
             results.append({
-                "file_name": Path(file_path).name,
+                "file_name": file_path.name,
                 "status": "success",
                 "text": extracted_text,
                 "error": None
@@ -501,14 +576,19 @@ def extract_multiple_documents(file_paths):
 
         except Exception as error:
 
+            # Avoid exposing document contents in logs.
             logger.error(
-                "Batch extraction failed for %s: %s",
-                file_path,
-                error
+                "Batch extraction failed: %s",
+                type(error).__name__
             )
 
+            try:
+                file_name = Path(file_path).name
+            except (TypeError, ValueError, OSError):
+                file_name = "Invalid file path"
+
             results.append({
-                "file_name": Path(file_path).name,
+                "file_name": file_name,
                 "status": "failed",
                 "text": None,
                 "error": str(error)
@@ -524,9 +604,11 @@ def extract_multiple_documents(file_paths):
 def analyze_document(file_path):
     """Extract text, metadata and statistics."""
 
-    file_path = get_file_path(file_path)
-
     try:
+        file_path = get_file_path(file_path)
+
+        # Validate file before any extraction.
+        validate_file(file_path)
 
         extracted_text = extract_text(file_path)
 
@@ -553,14 +635,18 @@ def analyze_document(file_path):
     except Exception as error:
 
         logger.error(
-            "Document analysis failed for %s: %s",
-            file_path,
-            error
+            "Document analysis failed: %s",
+            type(error).__name__
         )
+
+        try:
+            file_name = Path(file_path).name
+        except (TypeError, ValueError, OSError):
+            file_name = "Invalid file path"
 
         return {
             "status": "failed",
-            "file_name": file_path.name,
+            "file_name": file_name,
             "error": str(error)
         }
 
@@ -580,7 +666,6 @@ def main():
     ).strip().strip('"')
 
     try:
-
         result = analyze_document(file_path)
 
         if result["status"] == "success":
@@ -590,13 +675,11 @@ def main():
             print("\n--- DOCUMENT METADATA ---")
 
             for key, value in result["metadata"].items():
-
                 print(f"{key}: {value}")
 
             print("\n--- TEXT STATISTICS ---")
 
             for key, value in result["statistics"].items():
-
                 print(f"{key}: {value}")
 
             print("\n--- EXTRACTED TEXT ---")
@@ -604,17 +687,13 @@ def main():
             print(result["text"])
 
         else:
-
             print("\nDocument Analysis Failed!")
-
             print("Error:", result["error"])
 
     except KeyboardInterrupt:
-
         print("\nOperation cancelled by user.")
 
     except Exception as error:
-
         logger.exception(
             "Unexpected error in document reader."
         )
