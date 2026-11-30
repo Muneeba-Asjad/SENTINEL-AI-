@@ -1,0 +1,45 @@
+{
+    "report_metadata": {
+        "report_id": "dca633b2-306a-4830-bb6b-f5f8b2158752",
+        "generated_at": "2026-11-30T04:21:46.927837+00:00",
+        "system": "SENTINEL AI",
+        "report_type": "Batch Security Assessment",
+        "privacy_safe": true
+    },
+    "batch_overview": {
+        "total_documents": 1,
+        "successful_documents": 1,
+        "failed_documents": 0
+    },
+    "risk_summary": {
+        "average_risk_score": 80.58,
+        "highest_risk_score": 80.58,
+        "highest_risk_document": "sample.txt",
+        "critical_documents": 0,
+        "high_risk_documents": 1,
+        "medium_risk_documents": 0,
+        "low_risk_documents": 0
+    },
+    "investigation_priorities": [
+        {
+            "document_name": "sample.txt",
+            "priority": 1,
+            "priority_level": "High",
+            "risk_score": 80.58,
+            "risk_level": "High"
+        }
+    ],
+    "document_results": [
+        {
+            "document_name": "sample.txt",
+            "status": "success",
+            "risk_score": 80.58,
+            "risk_level": "High",
+            "reports_generated": [
+                "json",
+                "pdf"
+            ],
+            "error_type": null
+        }
+    ]
+}
