@@ -1,186 +1,228 @@
 
-"""
-SENTINEL AI - Alert History Manager
-
-Stores and retrieves privacy-safe security alert history.
-"""
-
 import json
-import re
 import uuid
-from datetime import datetime, timezone
 from pathlib import Path
+from datetime import datetime, timezone
 
 from ai_engine.security_config import SECURITY_CONFIG
 
 
-ALLOWED_SEVERITIES = {"Critical", "High", "Medium", "Low"}
-
-
 def get_history_directory():
-    """Return the configured private report directory."""
-    return Path(
-        SECURITY_CONFIG.get("REPORT_DIRECTORY", "reports")
-    )
+    directory = Path(SECURITY_CONFIG.get("REPORT_DIRECTORY", "reports"))
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
 
 
 def validate_alert(alert):
-    """Validate and sanitize an alert before storage."""
+    """Return a privacy-safe alert without raw sensitive values."""
 
     if not isinstance(alert, dict):
-        raise TypeError("Alert must be a dictionary.")
+        return {}
 
-    severity = alert.get("severity")
-
-    if severity not in ALLOWED_SEVERITIES:
-        raise ValueError("Invalid alert severity.")
-
-    safe_fields = {
-        "alert_id": str(alert.get("alert_id", ""))[:64],
-        "alert_type": str(alert.get("alert_type", "Unknown"))[:80],
-        "severity": severity,
-        "priority": alert.get("priority", 4),
-        "document_name": Path(
-            str(alert.get("document_name", "Unknown")).replace("\\", "/")
-        ).name[:120],
-        "description": str(alert.get("description", ""))[:500],
-        "recommendation": str(alert.get("recommendation", ""))[:500],
-        "action_required": str(alert.get("action_required", ""))[:300],
-        "created_at": str(
-            alert.get("created_at", datetime.now(timezone.utc).isoformat())
-        )[:80]
-    }
-
-    if not isinstance(safe_fields["priority"], int) or isinstance(
-        safe_fields["priority"], bool
-    ):
-        safe_fields["priority"] = 4
-
-    return safe_fields
-
-
-def save_alert_history(alert_result, output_directory=None):
-    """Save alerts as a unique JSON history file."""
-
-    if not isinstance(alert_result, dict):
-        raise TypeError("Alert result must be a dictionary.")
-
-    alerts = alert_result.get("alerts")
-
-    if not isinstance(alerts, list):
-        raise ValueError("Alert result must contain an alerts list.")
-
-    safe_alerts = [validate_alert(alert) for alert in alerts]
-
-    output_dir = (
-        Path(output_directory)
-        if output_directory is not None
-        else get_history_directory()
+    safe_fields = (
+        "alert_id",
+        "alert_type",
+        "severity",
+        "document_name",
+        "description",
+        "recommendation",
+        "priority",
+        "timestamp",
     )
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    history_id = uuid.uuid4().hex
-    filename = f"SENTINEL_ALERT_HISTORY_{history_id}.json"
-    output_path = output_dir / filename
-
-    history = {
-        "history_id": history_id,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "total_alerts": len(safe_alerts),
-        "privacy_safe": True,
-        "alerts": safe_alerts
-    }
-
-    with output_path.open("x", encoding="utf-8") as file:
-        json.dump(history, file, indent=4, ensure_ascii=False)
 
     return {
-        "status": "success",
-        "history_id": history_id,
-        "history_path": str(output_path),
-        "total_alerts": len(safe_alerts)
+        key: alert[key]
+        for key in safe_fields
+        if key in alert
     }
 
 
-def load_alert_history(history_path):
-    """Load and validate a stored history file."""
-
-    path = Path(history_path)
-
-    if path.is_symlink() or not path.is_file():
-        raise FileNotFoundError("Alert history file not found.")
-
-    if path.suffix.lower() != ".json":
-        raise ValueError("Only JSON history files are supported.")
-
-    with path.open("r", encoding="utf-8") as file:
-        history = json.load(file)
-
-    if not isinstance(history, dict):
-        raise ValueError("Invalid alert history format.")
-
-    if not isinstance(history.get("alerts"), list):
-        raise ValueError("Alert history has no valid alerts list.")
-
-    return history
-
-
-def filter_alerts(alerts, severity=None, document_name=None):
-    """Filter alerts by severity or document name."""
+def save_alert_history(alerts, history_directory=None):
+    """Save sanitized alerts in a unique JSON history file."""
 
     if not isinstance(alerts, list):
-        raise TypeError("Alerts must be a list.")
+        return False
 
-    if severity is not None and severity not in ALLOWED_SEVERITIES:
-        raise ValueError("Invalid severity filter.")
+    directory = (
+        Path(history_directory)
+        if history_directory is not None
+        else get_history_directory()
+    )
 
-    filtered = []
+    directory.mkdir(parents=True, exist_ok=True)
+
+    safe_alerts = [
+        validate_alert(alert)
+        for alert in alerts
+        if validate_alert(alert)
+    ]
+
+    report = {
+        "history_id": uuid.uuid4().hex,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "total_alerts": len(safe_alerts),
+        "alerts": safe_alerts,
+    }
+
+    file_path = directory / (
+        f"SENTINEL_ALERT_HISTORY_{report['history_id']}.json"
+    )
+
+    try:
+        with file_path.open("x", encoding="utf-8") as file:
+            json.dump(report, file, indent=4, ensure_ascii=False)
+
+        return str(file_path)
+
+    except (OSError, ValueError):
+        return False
+
+
+def load_alert_history(file_path):
+    """Load alert history while rejecting symbolic links."""
+
+    path = Path(file_path)
+
+    try:
+        if path.is_symlink() or not path.is_file():
+            return []
+
+        with path.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+
+        if isinstance(data, dict):
+            alerts = data.get("alerts", [])
+        elif isinstance(data, list):
+            alerts = data
+        else:
+            return []
+
+        if not isinstance(alerts, list):
+            return []
+
+        return [
+            validate_alert(alert)
+            for alert in alerts
+            if validate_alert(alert)
+        ]
+
+    except (OSError, ValueError, json.JSONDecodeError):
+        return []
+
+
+def filter_alerts(alerts, severity=None):
+    """Filter alerts by severity."""
+
+    if not isinstance(alerts, list):
+        return []
+
+    results = []
 
     for alert in alerts:
         if not isinstance(alert, dict):
             continue
 
-        if severity and alert.get("severity") != severity:
+        if severity:
+            if str(alert.get("severity", "")).lower() != severity.lower():
+                continue
+
+        results.append(validate_alert(alert))
+
+    return results
+
+
+def search_alert_history(
+    search_text=None,
+    severity=None,
+    document_name=None,
+    history_directory=None
+):
+    """Search saved alerts by keyword, severity, or document name."""
+
+    directory = (
+        Path(history_directory)
+        if history_directory is not None
+        else get_history_directory()
+    )
+
+    if not directory.exists() or not directory.is_dir():
+        return []
+
+    results = []
+
+    for file_path in directory.glob("SENTINEL_ALERT_HISTORY_*.json"):
+
+        try:
+            if file_path.is_symlink() or not file_path.is_file():
+                continue
+
+            with file_path.open("r", encoding="utf-8") as file:
+                data = json.load(file)
+
+            if isinstance(data, dict):
+                alerts = data.get("alerts", [])
+            elif isinstance(data, list):
+                alerts = data
+            else:
+                continue
+
+            if not isinstance(alerts, list):
+                continue
+
+            for alert in alerts:
+                if not isinstance(alert, dict):
+                    continue
+
+                if severity and str(
+                    alert.get("severity", "")
+                ).lower() != severity.lower():
+                    continue
+
+                if document_name and document_name.lower() not in str(
+                    alert.get("document_name", "")
+                ).lower():
+                    continue
+
+                searchable_text = " ".join([
+                    str(alert.get("alert_type", "")),
+                    str(alert.get("document_name", "")),
+                    str(alert.get("description", "")),
+                    str(alert.get("recommendation", ""))
+                ]).lower()
+
+                if search_text and search_text.lower() not in searchable_text:
+                    continue
+
+                results.append(validate_alert(alert))
+
+        except (OSError, ValueError, json.JSONDecodeError):
             continue
 
-        if document_name and alert.get("document_name") != document_name:
-            continue
-
-        filtered.append(alert)
-
-    return filtered
+    return results
 
 
 def main():
     print("\nSENTINEL AI - ALERT HISTORY MANAGER")
-    print("=" * 42)
+    print("=" * 45)
 
-    sample = {
-        "alerts": [
-            {
-                "alert_id": "alert001",
-                "alert_type": "Document Risk",
-                "severity": "Critical",
-                "priority": 1,
-                "document_name": "employee_records.txt",
-                "description": "Document has Critical risk.",
-                "recommendation": "Investigate access permissions.",
-                "action_required": "Immediate investigation required."
-            }
-        ]
-    }
+    keyword = input("Search keyword (Enter to skip): ").strip()
+    severity = input("Severity (Critical/High/Medium/Low or Enter): ").strip()
+    document = input("Document name (Enter to skip): ").strip()
 
-    try:
-        result = save_alert_history(sample)
+    results = search_alert_history(
+        search_text=keyword or None,
+        severity=severity or None,
+        document_name=document or None,
+    )
 
-        print(f"Status: {result['status']}")
-        print(f"History ID: {result['history_id']}")
-        print(f"Saved Alerts: {result['total_alerts']}")
-        print(f"Path: {result['history_path']}")
+    print(f"\nMatching Alerts: {len(results)}")
 
-    except (OSError, ValueError, TypeError) as error:
-        print(f"History operation failed: {type(error).__name__}")
-        print(f"Error: {error}")
+    for alert in results:
+        print("-" * 35)
+        print("Type:", alert.get("alert_type", "Unknown"))
+        print("Severity:", alert.get("severity", "Unknown"))
+        print("Document:", alert.get("document_name", "Unknown"))
+        print("Description:", alert.get("description", ""))
 
 
 if __name__ == "__main__":

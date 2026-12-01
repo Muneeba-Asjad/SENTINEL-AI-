@@ -1,3 +1,4 @@
+
 import json
 import tempfile
 import unittest
@@ -52,60 +53,43 @@ class TestAlertHistory(unittest.TestCase):
 
     def test_validate_alert_removes_sensitive_value(self):
         result = validate_alert(self.alerts[0])
-
         self.assertIsInstance(result, dict)
         self.assertNotIn("value", result)
 
     def test_invalid_alert_rejected(self):
-        result = validate_alert("invalid")
-
-        self.assertFalse(result)
+        self.assertEqual(validate_alert("invalid"), {})
 
     def test_save_alert_history(self):
         result = save_alert_history(
             self.alerts,
             history_directory=self.history_dir
         )
-
         self.assertTrue(result)
 
     def test_load_saved_alert_history(self):
-        saved = save_alert_history(
+        save_alert_history(
             self.alerts,
             history_directory=self.history_dir
         )
 
-        self.assertTrue(saved)
-
-        files = list(self.history_dir.glob(
-            "SENTINEL_ALERT_HISTORY_*.json"
-        ))
+        files = list(
+            self.history_dir.glob("SENTINEL_ALERT_HISTORY_*.json")
+        )
 
         self.assertTrue(files)
 
         loaded = load_alert_history(files[0])
-
-        self.assertIsInstance(loaded, (list, dict))
+        self.assertEqual(len(loaded), 3)
 
     def test_filter_critical_alerts(self):
-        result = filter_alerts(
-            self.alerts,
-            severity="Critical"
-        )
-
-        self.assertTrue(
-            all(item.get("severity") == "Critical" for item in result)
-        )
+        result = filter_alerts(self.alerts, severity="Critical")
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["severity"], "Critical")
 
     def test_filter_high_alerts(self):
-        result = filter_alerts(
-            self.alerts,
-            severity="High"
-        )
-
-        self.assertTrue(
-            all(item.get("severity") == "High" for item in result)
-        )
+        result = filter_alerts(self.alerts, severity="High")
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["severity"], "High")
 
     def test_search_by_document_name(self):
         save_alert_history(
@@ -118,13 +102,7 @@ class TestAlertHistory(unittest.TestCase):
             history_directory=self.history_dir
         )
 
-        self.assertTrue(result)
-        self.assertTrue(
-            any(
-                "employee_records" in item.get("document_name", "")
-                for item in result
-            )
-        )
+        self.assertEqual(len(result), 1)
 
     def test_search_by_severity(self):
         save_alert_history(
@@ -137,10 +115,7 @@ class TestAlertHistory(unittest.TestCase):
             history_directory=self.history_dir
         )
 
-        self.assertTrue(result)
-        self.assertTrue(
-            all(item.get("severity") == "Critical" for item in result)
-        )
+        self.assertEqual(len(result), 1)
 
     def test_search_by_keyword(self):
         save_alert_history(
@@ -153,23 +128,22 @@ class TestAlertHistory(unittest.TestCase):
             history_directory=self.history_dir
         )
 
-        self.assertTrue(result)
+        self.assertEqual(len(result), 1)
 
-    def test_search_does_not_expose_sensitive_values(self):
+    def test_sensitive_values_not_exposed(self):
         save_alert_history(
             self.alerts,
             history_directory=self.history_dir
         )
 
-        result = search_alert_history(
-            search_text="Critical",
-            history_directory=self.history_dir
+        files = list(
+            self.history_dir.glob("SENTINEL_ALERT_HISTORY_*.json")
         )
 
-        serialized = json.dumps(result)
+        content = files[0].read_text(encoding="utf-8")
 
-        self.assertNotIn("12345-1234567-1", serialized)
-        self.assertNotIn("SecretPassword123", serialized)
+        self.assertNotIn("12345-1234567-1", content)
+        self.assertNotIn("SecretPassword123", content)
 
 
 if __name__ == "__main__":
