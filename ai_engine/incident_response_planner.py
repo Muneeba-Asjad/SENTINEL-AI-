@@ -1,78 +1,130 @@
 
 """
-SENTINEL AI - Automated Incident Response Planner
+SENTINEL AI - Incident Response Planner
 
-Creates severity-based response plans from correlated security incidents.
-This is a rule-based planning engine, not an automated remediation tool.
+Generates prioritized response actions for correlated security incidents.
+This is a rule-based recommendation engine, not an automated response system.
 """
 
 from datetime import datetime, timezone
 
 
 RESPONSE_PLAYBOOKS = {
-    "CRITICAL": {
-        "priority": 1,
-        "response_time": "Immediate",
-        "actions": [
-            "Escalate the incident to the security administrator immediately.",
-            "Restrict access to the affected document or storage location.",
-            "Rotate or revoke exposed credentials and API keys, if applicable.",
-            "Preserve relevant logs and evidence for forensic investigation.",
-            "Check for unauthorized access and related suspicious activity.",
-            "Verify containment before restoring normal access."
-        ]
-    },
-    "HIGH": {
-        "priority": 2,
-        "response_time": "Urgent",
-        "actions": [
-            "Notify the responsible security team.",
-            "Restrict unnecessary access to the affected document.",
-            "Review exposed identity and financial information.",
-            "Reset affected credentials where applicable.",
-            "Review access logs for suspicious activity.",
-            "Document investigation findings."
-        ]
-    },
-    "MEDIUM": {
-        "priority": 3,
-        "response_time": "Within 24 hours",
-        "actions": [
-            "Notify the document owner or security administrator.",
-            "Review sharing permissions and access settings.",
-            "Apply masking to sensitive information.",
-            "Remove unnecessary copies of exposed information.",
-            "Re-scan the document after corrective actions."
-        ]
-    },
-    "LOW": {
-        "priority": 4,
-        "response_time": "Routine review",
-        "actions": [
-            "Review the identified information.",
-            "Confirm that document access is appropriate.",
-            "Apply recommended data-handling policies.",
-            "Include the finding in the next security review."
-        ]
-    }
+    "Critical": [
+        {
+            "step": 1,
+            "action": "Contain the exposure",
+            "description": "Restrict access to the affected document and prevent further sharing.",
+            "priority": "Immediate"
+        },
+        {
+            "step": 2,
+            "action": "Secure compromised credentials",
+            "description": "Rotate exposed passwords, API keys, and other credentials.",
+            "priority": "Immediate"
+        },
+        {
+            "step": 3,
+            "action": "Protect financial and identity data",
+            "description": "Notify the responsible security team and review exposed financial or identity records.",
+            "priority": "Urgent"
+        },
+        {
+            "step": 4,
+            "action": "Investigate the exposure",
+            "description": "Review access logs and identify possible unauthorized access.",
+            "priority": "Urgent"
+        },
+        {
+            "step": 5,
+            "action": "Document incident resolution",
+            "description": "Record containment actions, investigation findings, and recovery steps.",
+            "priority": "High"
+        }
+    ],
+
+    "High": [
+        {
+            "step": 1,
+            "action": "Restrict document access",
+            "description": "Limit access to authorized personnel.",
+            "priority": "Immediate"
+        },
+        {
+            "step": 2,
+            "action": "Review sensitive information",
+            "description": "Identify exposed credentials, financial information, and identity records.",
+            "priority": "Urgent"
+        },
+        {
+            "step": 3,
+            "action": "Apply security controls",
+            "description": "Mask sensitive information and rotate exposed credentials where applicable.",
+            "priority": "High"
+        },
+        {
+            "step": 4,
+            "action": "Review audit records",
+            "description": "Check available logs for suspicious access.",
+            "priority": "High"
+        }
+    ],
+
+    "Medium": [
+        {
+            "step": 1,
+            "action": "Review affected document",
+            "description": "Check the identified sensitive information.",
+            "priority": "Normal"
+        },
+        {
+            "step": 2,
+            "action": "Apply data protection",
+            "description": "Mask sensitive values and restrict unnecessary access.",
+            "priority": "Normal"
+        },
+        {
+            "step": 3,
+            "action": "Verify security settings",
+            "description": "Review document permissions and storage configuration.",
+            "priority": "Normal"
+        }
+    ],
+
+    "Low": [
+        {
+            "step": 1,
+            "action": "Review security findings",
+            "description": "Verify the detected information and its context.",
+            "priority": "Low"
+        },
+        {
+            "step": 2,
+            "action": "Apply preventive measures",
+            "description": "Follow recommended data handling and access control practices.",
+            "priority": "Low"
+        }
+    ]
 }
 
 
-def normalize_severity(value):
-    """Normalize incident severity."""
-    if not isinstance(value, str):
-        return "LOW"
+def normalize_severity(severity):
+    """Normalize an incident severity value."""
 
-    severity = value.strip().upper()
+    if not isinstance(severity, str):
+        return "Low"
+
+    severity = severity.strip().capitalize()
 
     if severity not in RESPONSE_PLAYBOOKS:
-        return "LOW"
+        return "Low"
 
     return severity
 
 
 def safe_text(value, default="Unknown"):
-    """Return safe, non-empty text."""
+    """Return safe, limited text without exposing raw sensitive values."""
+
     if not isinstance(value, str):
         return default
 
@@ -85,16 +137,29 @@ def safe_text(value, default="Unknown"):
 
 
 def build_incident_response_plan(incident):
-    """Generate a response plan for one incident."""
+    """Generate a response plan for one correlated incident."""
 
     if not isinstance(incident, dict):
         raise ValueError("Incident must be a dictionary.")
 
-    severity = normalize_severity(
-        incident.get("incident_level", incident.get("severity", "LOW"))
+    incident_id = safe_text(
+        incident.get("incident_id"),
+        "Unknown Incident"
     )
 
-    playbook = RESPONSE_PLAYBOOKS[severity]
+    document_name = safe_text(
+        incident.get("document_name"),
+        "Unknown Document"
+    )
+
+    severity = normalize_severity(
+        incident.get("severity")
+    )
+
+    actions = [
+        dict(action)
+        for action in RESPONSE_PLAYBOOKS[severity]
+    ]
 
     alert_types = incident.get("alert_types", [])
 
@@ -108,135 +173,111 @@ def build_incident_response_plan(incident):
     })
 
     return {
-        "incident_id": safe_text(
-            incident.get("incident_id"), "Not provided"
-        ),
-        "document_name": safe_text(
-            incident.get("document_name")
-        ),
+        "incident_id": incident_id,
+        "document_name": document_name,
         "severity": severity,
-        "priority": playbook["priority"],
-        "response_time": playbook["response_time"],
-        "related_alert_count": max(
-            0, incident.get("related_alert_count", 0)
-        ) if isinstance(incident.get("related_alert_count", 0), int) else 0,
+        "total_response_steps": len(actions),
+        "response_status": "Pending Review",
         "alert_types": safe_alert_types,
-        "response_actions": list(playbook["actions"]),
-        "status": "Pending Review"
+        "response_actions": actions,
+        "generated_at": datetime.now(
+            timezone.utc
+        ).isoformat(),
+        "privacy_safe": True
     }
 
 
 def generate_incident_response_plans(correlation_result):
-    """
-    Generate response plans from incident_correlation.py output.
-    """
+    """Generate response plans for all correlated incidents."""
 
     if not isinstance(correlation_result, dict):
         raise ValueError("Correlation result must be a dictionary.")
 
-    incidents = correlation_result.get("incidents", [])
+    incidents = correlation_result.get("incidents")
 
     if not isinstance(incidents, list):
-        raise ValueError("Incidents must be provided as a list.")
+        raise ValueError("Invalid incidents list.")
 
     plans = []
 
     for incident in incidents:
         try:
-            plans.append(build_incident_response_plan(incident))
+            plans.append(
+                build_incident_response_plan(incident)
+            )
         except (ValueError, TypeError):
             continue
 
-    plans.sort(key=lambda item: item["priority"])
-
-    for index, plan in enumerate(plans, start=1):
-        plan["investigation_rank"] = index
-
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "total_incidents": len(plans),
-        "critical_incidents": sum(
-            1 for plan in plans if plan["severity"] == "CRITICAL"
-        ),
-        "high_incidents": sum(
-            1 for plan in plans if plan["severity"] == "HIGH"
-        ),
-        "medium_incidents": sum(
-            1 for plan in plans if plan["severity"] == "MEDIUM"
-        ),
-        "low_incidents": sum(
-            1 for plan in plans if plan["severity"] == "LOW"
-        ),
+        "generated_at": datetime.now(
+            timezone.utc
+        ).isoformat(),
+        "total_incidents": len(incidents),
+        "plans_generated": len(plans),
         "response_plans": plans,
-        "privacy_safe": True,
-        "automation_status": "Recommendations only; no automatic remediation"
+        "privacy_safe": True
     }
 
 
 def print_response_plans(result):
-    """Print response plans in a readable format."""
+    """Display generated incident response plans."""
 
     if not isinstance(result, dict):
-        print("Invalid response plan.")
+        print("Invalid response plan result.")
         return
 
     print("\nSENTINEL AI - INCIDENT RESPONSE PLANNER")
     print("=" * 55)
+
     print("Total Incidents:", result.get("total_incidents", 0))
-    print("Critical:", result.get("critical_incidents", 0))
-    print("High:", result.get("high_incidents", 0))
-    print("Medium:", result.get("medium_incidents", 0))
-    print("Low:", result.get("low_incidents", 0))
+    print("Plans Generated:", result.get("plans_generated", 0))
 
     for plan in result.get("response_plans", []):
-        print("\n" + "-" * 55)
-        print("Investigation Rank:", plan["investigation_rank"])
-        print("Incident ID:", plan["incident_id"])
+        print("\nIncident ID:", plan["incident_id"])
         print("Document:", plan["document_name"])
         print("Severity:", plan["severity"])
-        print("Response Time:", plan["response_time"])
-        print("Related Alerts:", plan["related_alert_count"])
+        print("Status:", plan["response_status"])
 
-        print("\nRECOMMENDED RESPONSE ACTIONS:")
+        print("\nRESPONSE ACTIONS")
 
-        for number, action in enumerate(
-            plan["response_actions"], start=1
-        ):
-            print(f"{number}. {action}")
+        for action in plan["response_actions"]:
+            print(
+                f'{action["step"]}. {action["action"]}'
+            )
+            print("   Priority:", action["priority"])
+            print("   Details:", action["description"])
 
-    print("\nAutomation:", result.get("automation_status"))
+    print("\nPrivacy Safe:", result.get("privacy_safe", False))
 
 
 def main():
-    """Run a demonstration."""
+    """Run a sample response planning demonstration."""
 
-    sample_incidents = {
+    sample_result = {
         "incidents": [
             {
                 "incident_id": "INC-001",
                 "document_name": "employee_records.pdf",
-                "incident_level": "CRITICAL",
-                "related_alert_count": 3,
+                "severity": "Critical",
                 "alert_types": [
                     "Password Exposure",
                     "CNIC Exposure",
-                    "Email Exposure"
+                    "Financial Data Exposure"
                 ]
             },
             {
                 "incident_id": "INC-002",
-                "document_name": "internal_report.docx",
-                "incident_level": "HIGH",
-                "related_alert_count": 2,
-                "alert_types": [
-                    "Financial Data Exposure",
-                    "Identity Exposure"
-                ]
+                "document_name": "internal_notes.txt",
+                "severity": "Medium",
+                "alert_types": ["Email Exposure"]
             }
         ]
     }
 
-    result = generate_incident_response_plans(sample_incidents)
+    result = generate_incident_response_plans(
+        sample_result
+    )
+
     print_response_plans(result)
 
 
