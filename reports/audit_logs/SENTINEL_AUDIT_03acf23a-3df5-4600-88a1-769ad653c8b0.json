@@ -1,0 +1,10 @@
+{
+    "event_id": "03acf23a-3df5-4600-88a1-769ad653c8b0",
+    "event_type": "SENSITIVE_DATA_DETECTED",
+    "description": "Sensitive information detected during document analysis.",
+    "severity": "HIGH",
+    "actor": "AI_ENGINE",
+    "document_name": "employee_records.pdf",
+    "timestamp": "2026-12-01T20:39:43.508612+00:00",
+    "privacy_safe": true
+}
