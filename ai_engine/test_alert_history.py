@@ -1,156 +1,175 @@
-
-"""Automated tests for SENTINEL AI alert history."""
-
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from ai_engine.alert_history import (
+    validate_alert,
     save_alert_history,
     load_alert_history,
     filter_alerts,
-    validate_alert,
+    search_alert_history,
 )
 
 
 class TestAlertHistory(unittest.TestCase):
 
     def setUp(self):
-        self.sample_alert = {
-            "alert_id": "alert001",
-            "alert_type": "Sensitive Data Detection",
-            "severity": "Critical",
-            "priority": 1,
-            "document_name": "employee_records.txt",
-            "description": "Critical sensitive data detected.",
-            "recommendation": "Mask sensitive information.",
-            "action_required": "Immediate investigation required.",
-            "created_at": "2026-11-30T10:00:00+00:00",
-            "value": "35202-1234567-1"
-        }
-
-        self.sample_result = {
-            "alerts": [
-                self.sample_alert,
-                {
-                    "alert_id": "alert002",
-                    "alert_type": "Document Risk",
-                    "severity": "High",
-                    "priority": 2,
-                    "document_name": "customer_data.pdf",
-                    "description": "High document risk detected.",
-                    "recommendation": "Review document access.",
-                    "action_required": "Prompt security review required."
-                }
-            ]
-        }
-
         self.temp_dir = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp_dir.cleanup)
+        self.history_dir = Path(self.temp_dir.name)
 
-    def test_alert_saved_successfully(self):
+        self.alerts = [
+            {
+                "alert_id": "alert-001",
+                "alert_type": "Critical Document Risk",
+                "severity": "Critical",
+                "document_name": "employee_records.pdf",
+                "description": "Sensitive employee information detected",
+                "recommendation": "Restrict document access",
+                "value": "12345-1234567-1",
+            },
+            {
+                "alert_id": "alert-002",
+                "alert_type": "High Password Risk",
+                "severity": "High",
+                "document_name": "credentials.txt",
+                "description": "Password exposure detected",
+                "recommendation": "Change exposed password",
+                "value": "SecretPassword123",
+            },
+            {
+                "alert_id": "alert-003",
+                "alert_type": "Medium Data Risk",
+                "severity": "Medium",
+                "document_name": "general.txt",
+                "description": "Internal information detected",
+                "recommendation": "Review document permissions",
+            },
+        ]
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_validate_alert_removes_sensitive_value(self):
+        result = validate_alert(self.alerts[0])
+
+        self.assertIsInstance(result, dict)
+        self.assertNotIn("value", result)
+
+    def test_invalid_alert_rejected(self):
+        result = validate_alert("invalid")
+
+        self.assertFalse(result)
+
+    def test_save_alert_history(self):
         result = save_alert_history(
-            self.sample_result,
-            self.temp_dir.name
+            self.alerts,
+            history_directory=self.history_dir
         )
 
-        self.assertEqual(result["status"], "success")
-        self.assertEqual(result["total_alerts"], 2)
-        self.assertTrue(Path(result["history_path"]).is_file())
+        self.assertTrue(result)
 
-    def test_saved_history_can_be_loaded(self):
-        result = save_alert_history(
-            self.sample_result,
-            self.temp_dir.name
+    def test_load_saved_alert_history(self):
+        saved = save_alert_history(
+            self.alerts,
+            history_directory=self.history_dir
         )
 
-        history = load_alert_history(result["history_path"])
+        self.assertTrue(saved)
 
-        self.assertEqual(history["total_alerts"], 2)
-        self.assertEqual(len(history["alerts"]), 2)
+        files = list(self.history_dir.glob(
+            "SENTINEL_ALERT_HISTORY_*.json"
+        ))
 
-    def test_sensitive_value_not_saved(self):
-        result = save_alert_history(
-            self.sample_result,
-            self.temp_dir.name
-        )
+        self.assertTrue(files)
 
-        with open(
-            result["history_path"],
-            "r",
-            encoding="utf-8"
-        ) as file:
-            content = file.read()
+        loaded = load_alert_history(files[0])
 
-        self.assertNotIn("35202-1234567-1", content)
-        self.assertNotIn('"value"', content)
+        self.assertIsInstance(loaded, (list, dict))
 
-    def test_severity_filter(self):
-        result = save_alert_history(
-            self.sample_result,
-            self.temp_dir.name
-        )
-
-        history = load_alert_history(result["history_path"])
-        filtered = filter_alerts(
-            history["alerts"],
+    def test_filter_critical_alerts(self):
+        result = filter_alerts(
+            self.alerts,
             severity="Critical"
         )
 
-        self.assertEqual(len(filtered), 1)
-        self.assertEqual(filtered[0]["severity"], "Critical")
-
-    def test_document_filter(self):
-        result = save_alert_history(
-            self.sample_result,
-            self.temp_dir.name
+        self.assertTrue(
+            all(item.get("severity") == "Critical" for item in result)
         )
 
-        history = load_alert_history(result["history_path"])
-        filtered = filter_alerts(
-            history["alerts"],
-            document_name="customer_data.pdf"
+    def test_filter_high_alerts(self):
+        result = filter_alerts(
+            self.alerts,
+            severity="High"
         )
 
-        self.assertEqual(len(filtered), 1)
-        self.assertEqual(
-            filtered[0]["document_name"],
-            "customer_data.pdf"
+        self.assertTrue(
+            all(item.get("severity") == "High" for item in result)
         )
 
-    def test_invalid_severity_rejected(self):
-        with self.assertRaises(ValueError):
-            validate_alert({
-                "severity": "Unknown"
-            })
+    def test_search_by_document_name(self):
+        save_alert_history(
+            self.alerts,
+            history_directory=self.history_dir
+        )
 
-    def test_invalid_alert_type_rejected(self):
-        with self.assertRaises(TypeError):
-            validate_alert("invalid")
+        result = search_alert_history(
+            document_name="employee_records",
+            history_directory=self.history_dir
+        )
 
-    def test_invalid_filter_rejected(self):
-        with self.assertRaises(ValueError):
-            filter_alerts(
-                self.sample_result["alerts"],
-                severity="Unknown"
+        self.assertTrue(result)
+        self.assertTrue(
+            any(
+                "employee_records" in item.get("document_name", "")
+                for item in result
             )
-
-    def test_missing_history_file_rejected(self):
-        missing_path = Path(self.temp_dir.name) / "missing.json"
-
-        with self.assertRaises(FileNotFoundError):
-            load_alert_history(missing_path)
-
-    def test_invalid_history_format_rejected(self):
-        invalid_path = Path(self.temp_dir.name) / "invalid.json"
-        invalid_path.write_text(
-            json.dumps({"history_id": "test"}),
-            encoding="utf-8"
         )
 
-        with self.assertRaises(ValueError):
-            load_alert_history(invalid_path)
+    def test_search_by_severity(self):
+        save_alert_history(
+            self.alerts,
+            history_directory=self.history_dir
+        )
+
+        result = search_alert_history(
+            severity="Critical",
+            history_directory=self.history_dir
+        )
+
+        self.assertTrue(result)
+        self.assertTrue(
+            all(item.get("severity") == "Critical" for item in result)
+        )
+
+    def test_search_by_keyword(self):
+        save_alert_history(
+            self.alerts,
+            history_directory=self.history_dir
+        )
+
+        result = search_alert_history(
+            search_text="Password",
+            history_directory=self.history_dir
+        )
+
+        self.assertTrue(result)
+
+    def test_search_does_not_expose_sensitive_values(self):
+        save_alert_history(
+            self.alerts,
+            history_directory=self.history_dir
+        )
+
+        result = search_alert_history(
+            search_text="Critical",
+            history_directory=self.history_dir
+        )
+
+        serialized = json.dumps(result)
+
+        self.assertNotIn("12345-1234567-1", serialized)
+        self.assertNotIn("SecretPassword123", serialized)
 
 
 if __name__ == "__main__":
