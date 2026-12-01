@@ -1,0 +1,37 @@
+{
+    "generated_at": "2026-12-01T20:34:36.597950+00:00",
+    "total_incidents": 1,
+    "incidents": [
+        {
+            "incident_id": "INC-001",
+            "document_name": "employee_records.pdf",
+            "severity": "Critical",
+            "status": "Resolved",
+            "created_at": "2026-12-01T20:34:36.581097+00:00",
+            "updated_at": "2026-12-01T20:34:36.581097+00:00",
+            "status_history": [
+                {
+                    "status": "Open",
+                    "timestamp": "2026-12-01T20:34:36.581097+00:00",
+                    "note": "Incident created."
+                },
+                {
+                    "status": "Investigating",
+                    "timestamp": "2026-12-01T20:34:36.581097+00:00",
+                    "note": "Security team reviewing the incident."
+                },
+                {
+                    "status": "Contained",
+                    "timestamp": "2026-12-01T20:34:36.581097+00:00",
+                    "note": "Access restrictions reviewed and applied."
+                },
+                {
+                    "status": "Resolved",
+                    "timestamp": "2026-12-01T20:34:36.581097+00:00",
+                    "note": "Incident response completed after review."
+                }
+            ]
+        }
+    ],
+    "privacy_safe": true
+}
