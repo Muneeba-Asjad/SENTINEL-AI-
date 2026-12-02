@@ -1,0 +1,10 @@
+{
+    "record_id": "6f88683f-6fd3-423d-9abc-554210a707b3",
+    "timestamp": "2026-12-02T06:05:20.894629+00:00",
+    "total_findings": 2,
+    "total_violations": 3,
+    "policies_triggered": 3,
+    "policy_status": "VIOLATIONS FOUND",
+    "highest_severity": "Critical",
+    "privacy_safe": true
+}
