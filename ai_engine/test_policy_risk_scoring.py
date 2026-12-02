@@ -93,7 +93,8 @@ class TestPolicyRiskScoring(unittest.TestCase):
     def test_multiple_violations(self):
         result = calculate_policy_risk(self.violations)
 
-        self.assertEqual(result["risk_score"], 83)
+        # 40 + 25 + 15 + repetition penalty 6 = 86
+        self.assertEqual(result["risk_score"], 86)
         self.assertEqual(result["risk_level"], "High")
 
     def test_repetition_penalty(self):
@@ -173,4 +174,4 @@ class TestPolicyRiskScoring(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(verbosity=2)

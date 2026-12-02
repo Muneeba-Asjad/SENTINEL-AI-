@@ -1,275 +1,200 @@
 
 """
-SENTINEL AI - Advanced Alert History Manager
+SENTINEL AI - Batch Analytics Engine
 
-Stores, retrieves, searches and filters privacy-safe alerts.
+Generates privacy-safe analytics from batch document results.
 """
 
-import json
-import uuid
 from datetime import datetime, timezone
-from pathlib import Path
-
-from ai_engine.security_config import SECURITY_CONFIG
+import math
 
 
-ALLOWED_SEVERITIES = {"Critical", "High", "Medium", "Low"}
+RISK_LEVELS = ("Critical", "High", "Medium", "Low")
 
 
-def get_history_directory():
-    return Path(
-        SECURITY_CONFIG.get("REPORT_DIRECTORY", "reports")
-    )
+def safe_number(value):
+    """Convert valid finite numeric values into a safe score."""
+
+    if isinstance(value, bool):
+        return 0
+
+    if not isinstance(value, (int, float)):
+        return 0
+
+    if not math.isfinite(value):
+        return 0
+
+    return float(max(0, min(100, value)))
 
 
-def validate_alert(alert):
-    """Validate and sanitize an alert before storage."""
+def normalize_level(level, risk_score=0):
+    """Normalize a risk level or determine it from its score."""
 
-    if not isinstance(alert, dict):
-        raise TypeError("Alert must be a dictionary.")
+    if isinstance(level, str):
+        normalized = level.strip().title()
 
-    severity = alert.get("severity")
+        if normalized in RISK_LEVELS:
+            return normalized
 
-    if severity not in ALLOWED_SEVERITIES:
-        raise ValueError("Invalid alert severity.")
+    score = safe_number(risk_score)
 
-    document_name = str(
-        alert.get("document_name", "Unknown")
-    ).replace("\\", "/")
+    if score >= 90:
+        return "Critical"
+    if score >= 70:
+        return "High"
+    if score >= 40:
+        return "Medium"
 
-    safe_fields = {
-        "alert_id": str(alert.get("alert_id", ""))[:64],
-        "alert_type": str(alert.get("alert_type", "Unknown"))[:80],
-        "severity": severity,
-        "priority": alert.get("priority", 4),
-        "document_name": Path(document_name).name[:120],
-        "description": str(alert.get("description", ""))[:500],
-        "recommendation": str(alert.get("recommendation", ""))[:500],
-        "action_required": str(alert.get("action_required", ""))[:300],
-        "created_at": str(
-            alert.get(
-                "created_at",
-                datetime.now(timezone.utc).isoformat()
+    return "Low"
+
+
+def build_batch_analytics(batch_result):
+    """Build privacy-safe statistics from batch results."""
+
+    if not isinstance(batch_result, dict):
+        raise TypeError("Batch result must be a dictionary.")
+
+    if batch_result.get("status") != "completed":
+        raise ValueError("Batch processing is not completed.")
+
+    results = batch_result.get("results")
+
+    if not isinstance(results, list):
+        raise ValueError("Batch result must contain a results list.")
+
+    total_documents = len(results)
+    successful_documents = 0
+    failed_documents = 0
+    total_findings = 0
+    total_risk = 0.0
+
+    risk_distribution = {
+        "Critical": 0,
+        "High": 0,
+        "Medium": 0,
+        "Low": 0
+    }
+
+    highest_risk_document = None
+
+    for document in results:
+
+        if not isinstance(document, dict):
+            failed_documents += 1
+            continue
+
+        if document.get("status") != "completed":
+            failed_documents += 1
+            continue
+
+        successful_documents += 1
+
+        risk_score = safe_number(
+            document.get("risk_score", 0)
+        )
+
+        risk_level = normalize_level(
+            document.get("risk_level"),
+            risk_score
+        )
+
+        total_risk += risk_score
+        risk_distribution[risk_level] += 1
+
+        analysis = document.get("analysis", {})
+
+        if not isinstance(analysis, dict):
+            analysis = {}
+
+        findings = analysis.get("findings", [])
+
+        if isinstance(findings, list):
+            total_findings += sum(
+                1 for finding in findings
+                if isinstance(finding, dict)
             )
-        )[:80]
-    }
-
-    if (
-        isinstance(safe_fields["priority"], bool)
-        or not isinstance(safe_fields["priority"], int)
-    ):
-        safe_fields["priority"] = 4
-
-    return safe_fields
-
-
-def save_alert_history(alert_result, output_directory=None):
-    """Save privacy-safe alerts to a unique JSON file."""
-
-    if not isinstance(alert_result, dict):
-        raise TypeError("Alert result must be a dictionary.")
-
-    alerts = alert_result.get("alerts")
-
-    if not isinstance(alerts, list):
-        raise ValueError("Alert result must contain an alerts list.")
-
-    safe_alerts = [validate_alert(alert) for alert in alerts]
-
-    output_dir = (
-        Path(output_directory)
-        if output_directory is not None
-        else get_history_directory()
-    )
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    history_id = uuid.uuid4().hex
-    output_path = output_dir / (
-        f"SENTINEL_ALERT_HISTORY_{history_id}.json"
-    )
-
-    history = {
-        "history_id": history_id,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "total_alerts": len(safe_alerts),
-        "privacy_safe": True,
-        "alerts": safe_alerts
-    }
-
-    with output_path.open("x", encoding="utf-8") as file:
-        json.dump(history, file, indent=4, ensure_ascii=False)
-
-    return {
-        "status": "success",
-        "history_id": history_id,
-        "history_path": str(output_path),
-        "total_alerts": len(safe_alerts)
-    }
-
-
-def load_alert_history(history_path):
-    """Load a single alert history file."""
-
-    path = Path(history_path)
-
-    if path.is_symlink() or not path.is_file():
-        raise FileNotFoundError("Alert history file not found.")
-
-    if path.suffix.lower() != ".json":
-        raise ValueError("Only JSON history files are supported.")
-
-    with path.open("r", encoding="utf-8") as file:
-        history = json.load(file)
-
-    if not isinstance(history, dict):
-        raise ValueError("Invalid alert history format.")
-
-    if not isinstance(history.get("alerts"), list):
-        raise ValueError("Alert history has no valid alerts list.")
-
-    return history
-
-
-def filter_alerts(alerts, severity=None, document_name=None):
-    """Filter alerts by severity and document name."""
-
-    if not isinstance(alerts, list):
-        raise TypeError("Alerts must be a list.")
-
-    if severity is not None and severity not in ALLOWED_SEVERITIES:
-        raise ValueError("Invalid severity filter.")
-
-    filtered = []
-
-    for alert in alerts:
-        if not isinstance(alert, dict):
-            continue
-
-        if severity and alert.get("severity") != severity:
-            continue
 
         if (
-            document_name
-            and str(alert.get("document_name", "")).casefold()
-            != str(document_name).casefold()
+            highest_risk_document is None
+            or risk_score > highest_risk_document["risk_score"]
         ):
-            continue
+            highest_risk_document = {
+                "document_name": str(
+                    document.get("file_name", "Unknown")
+                )[:120],
+                "risk_score": risk_score,
+                "risk_level": risk_level
+            }
 
-        filtered.append(alert)
-
-    return filtered
-
-
-def search_alert_history(
-    search_text=None,
-    severity=None,
-    document_name=None,
-    history_directory=None
-):
-    """
-    Search all saved alert history JSON files.
-
-    Searches alert descriptions, recommendations, alert types
-    and document names. Does not search raw sensitive values.
-    """
-
-    directory = (
-        Path(history_directory)
-        if history_directory is not None
-        else get_history_directory()
+    average_risk = (
+        round(total_risk / successful_documents, 2)
+        if successful_documents > 0
+        else 0
     )
 
-    if not directory.exists() or not directory.is_dir():
-        return {
-            "status": "success",
-            "total_history_files": 0,
-            "total_matching_alerts": 0,
-            "results": []
-        }
-
-    if severity is not None and severity not in ALLOWED_SEVERITIES:
-        raise ValueError("Invalid severity filter.")
-
-    query = str(search_text).strip().casefold() if search_text else ""
-
-    results = []
-    history_count = 0
-
-    for path in directory.glob("SENTINEL_ALERT_HISTORY_*.json"):
-
-        if path.is_symlink() or not path.is_file():
-            continue
-
-        try:
-            history = load_alert_history(path)
-        except (OSError, ValueError, json.JSONDecodeError):
-            continue
-
-        history_count += 1
-
-        alerts = filter_alerts(
-            history["alerts"],
-            severity=severity,
-            document_name=document_name
-        )
-
-        for alert in alerts:
-            searchable_text = " ".join([
-                str(alert.get("alert_type", "")),
-                str(alert.get("document_name", "")),
-                str(alert.get("description", "")),
-                str(alert.get("recommendation", ""))
-            ]).casefold()
-
-            if query and query not in searchable_text:
-                continue
-
-            results.append({
-                "history_id": history.get("history_id"),
-                "alert": alert
-            })
-
     return {
-        "status": "success",
-        "total_history_files": history_count,
-        "total_matching_alerts": len(results),
-        "results": results
+        "generated_at": datetime.now(
+            timezone.utc
+        ).isoformat(),
+
+        "overview": {
+            "total_documents": total_documents,
+            "successful_documents": successful_documents,
+            "failed_documents": failed_documents,
+            "total_findings": total_findings,
+            "average_risk_score": average_risk
+        },
+
+        "risk_distribution": risk_distribution,
+
+        "highest_risk_document": highest_risk_document,
+
+        "privacy_safe": True,
+
+        "disclaimer": (
+            "Analytics are based on document processing results "
+            "and configured risk assessment rules."
+        )
     }
 
 
-def main():
-    print("\nSENTINEL AI - ALERT HISTORY SEARCH")
-    print("=" * 42)
+def print_batch_analytics(result):
+    """Print batch analytics in readable format."""
 
-    query = input("Search keyword (Enter for all): ").strip()
-    severity = input(
-        "Severity (Critical/High/Medium/Low or Enter): "
-    ).strip()
+    if not isinstance(result, dict):
+        raise TypeError("Analytics result must be a dictionary.")
 
-    if not severity:
-        severity = None
+    overview = result.get("overview", {})
 
-    try:
-        result = search_alert_history(
-            search_text=query or None,
-            severity=severity
-        )
+    print("\nSENTINEL AI - BATCH ANALYTICS")
+    print("=" * 45)
 
-        print(f"\nHistory Files: {result['total_history_files']}")
-        print(f"Matching Alerts: {result['total_matching_alerts']}")
+    print("\nDOCUMENT OVERVIEW")
+    print("-" * 45)
 
-        for index, item in enumerate(result["results"], start=1):
-            alert = item["alert"]
-            print(f"\nAlert {index}")
-            print(f"Document: {alert['document_name']}")
-            print(f"Severity: {alert['severity']}")
-            print(f"Type: {alert['alert_type']}")
-            print(f"Description: {alert['description']}")
+    for key, value in overview.items():
+        print(f"{key.replace('_', ' ').title()}: {value}")
 
-    except (OSError, ValueError, TypeError) as error:
-        print(f"Search failed: {type(error).__name__}: {error}")
+    print("\nRISK DISTRIBUTION")
+    print("-" * 45)
 
+    for level, count in result.get(
+        "risk_distribution", {}
+    ).items():
+        print(f"{level}: {count}")
 
-if __name__ == "__main__":
-    main()
+    print("\nHIGHEST RISK DOCUMENT")
+    print("-" * 45)
+
+    highest = result.get("highest_risk_document")
+
+    if highest:
+        print("Document:", highest["document_name"])
+        print("Risk Score:", highest["risk_score"])
+        print("Risk Level:", highest["risk_level"])
+    else:
+        print("No successful documents available.")
+
+    print("\nPrivacy Safe:", result.get("privacy_safe", False))
+    print(result.get("disclaimer", ""))
+    print("=" * 45)
