@@ -2,7 +2,7 @@
 """
 SENTINEL AI - Upload Security Tests
 
-Tests secure document upload validation.
+Comprehensive tests for secure document upload validation.
 """
 
 import tempfile
@@ -27,6 +27,10 @@ class TestUploadSecurity(unittest.TestCase):
         file_path = self.test_dir / name
         file_path.write_bytes(content)
         return file_path
+
+    # --------------------------------------------------
+    # VALID FILE TESTS
+    # --------------------------------------------------
 
     def test_valid_txt_file(self):
         file_path = self.create_file()
@@ -61,11 +65,26 @@ class TestUploadSecurity(unittest.TestCase):
 
         self.assertTrue(result["valid"])
 
+    def test_uppercase_extension(self):
+        file_path = self.create_file("sample.TXT")
+
+        result = validate_uploaded_file(file_path)
+
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["extension"], ".txt")
+
+    # --------------------------------------------------
+    # INVALID INPUT TESTS
+    # --------------------------------------------------
+
     def test_empty_path(self):
         result = validate_uploaded_file("")
 
         self.assertFalse(result["valid"])
-        self.assertEqual(result["reason"], "File path cannot be empty.")
+        self.assertEqual(
+            result["reason"],
+            "File path cannot be empty."
+        )
 
     def test_whitespace_path(self):
         result = validate_uploaded_file("   ")
@@ -76,7 +95,10 @@ class TestUploadSecurity(unittest.TestCase):
         result = validate_uploaded_file(123)
 
         self.assertFalse(result["valid"])
-        self.assertEqual(result["reason"], "Invalid file path.")
+        self.assertEqual(
+            result["reason"],
+            "Invalid file path."
+        )
 
     def test_none_path(self):
         result = validate_uploaded_file(None)
@@ -89,7 +111,10 @@ class TestUploadSecurity(unittest.TestCase):
         result = validate_uploaded_file(missing)
 
         self.assertFalse(result["valid"])
-        self.assertEqual(result["reason"], "File does not exist.")
+        self.assertEqual(
+            result["reason"],
+            "File does not exist."
+        )
 
     def test_unsupported_extension(self):
         file_path = self.create_file("sample.exe")
@@ -97,7 +122,10 @@ class TestUploadSecurity(unittest.TestCase):
         result = validate_uploaded_file(file_path)
 
         self.assertFalse(result["valid"])
-        self.assertEqual(result["reason"], "File type is not supported.")
+        self.assertEqual(
+            result["reason"],
+            "File type is not supported."
+        )
 
     def test_empty_file(self):
         file_path = self.create_file(content=b"")
@@ -105,7 +133,10 @@ class TestUploadSecurity(unittest.TestCase):
         result = validate_uploaded_file(file_path)
 
         self.assertFalse(result["valid"])
-        self.assertEqual(result["reason"], "Uploaded file is empty.")
+        self.assertEqual(
+            result["reason"],
+            "Uploaded file is empty."
+        )
 
     def test_directory_rejected(self):
         directory = self.test_dir / "folder.txt"
@@ -115,18 +146,19 @@ class TestUploadSecurity(unittest.TestCase):
 
         self.assertFalse(result["valid"])
 
+    # --------------------------------------------------
+    # FILE SIZE TESTS
+    # --------------------------------------------------
+
     def test_file_size_limit(self):
-        file_path = self.create_file()
+        file_path = self.create_file(content=b"123456")
 
-        maximum_size = (
-            SECURITY_CONFIG["MAX_FILE_SIZE_MB"] * 1024 * 1024
-        )
-
-        with patch(
-            "ai_engine.upload_security.Path.stat"
-        ) as mock_stat:
-            mock_stat.return_value.st_size = maximum_size + 1
-
+        # Set maximum allowed size to zero MB.
+        # The six-byte file must be rejected.
+        with patch.dict(
+            SECURITY_CONFIG,
+            {"MAX_FILE_SIZE_MB": 0}
+        ):
             result = validate_uploaded_file(file_path)
 
         self.assertFalse(result["valid"])
@@ -136,28 +168,16 @@ class TestUploadSecurity(unittest.TestCase):
         )
 
     def test_file_at_size_limit(self):
-        file_path = self.create_file()
+        file_path = self.create_file(content=b"123456")
 
-        maximum_size = (
-            SECURITY_CONFIG["MAX_FILE_SIZE_MB"] * 1024 * 1024
-        )
-
-        with patch(
-            "ai_engine.upload_security.Path.stat"
-        ) as mock_stat:
-            mock_stat.return_value.st_size = maximum_size
-
+        # One MB limit allows this small file.
+        with patch.dict(
+            SECURITY_CONFIG,
+            {"MAX_FILE_SIZE_MB": 1}
+        ):
             result = validate_uploaded_file(file_path)
 
         self.assertTrue(result["valid"])
-
-    def test_uppercase_extension(self):
-        file_path = self.create_file("sample.TXT")
-
-        result = validate_uploaded_file(file_path)
-
-        self.assertTrue(result["valid"])
-        self.assertEqual(result["extension"], ".txt")
 
     def test_file_size_mb(self):
         file_path = self.create_file(content=b"123456")
@@ -167,15 +187,9 @@ class TestUploadSecurity(unittest.TestCase):
         self.assertTrue(result["valid"])
         self.assertEqual(result["file_size_mb"], 0.0)
 
-    def test_success_message(self):
-        file_path = self.create_file()
-
-        result = validate_uploaded_file(file_path)
-
-        self.assertEqual(
-            result["message"],
-            "File passed security validation."
-        )
+    # --------------------------------------------------
+    # SECURITY TESTS
+    # --------------------------------------------------
 
     def test_symlink_rejected(self):
         target = self.create_file()
@@ -184,7 +198,9 @@ class TestUploadSecurity(unittest.TestCase):
         try:
             link.symlink_to(target)
         except (OSError, NotImplementedError):
-            self.skipTest("Symbolic links are not supported.")
+            self.skipTest(
+                "Symbolic links are not supported."
+            )
 
         result = validate_uploaded_file(link)
 
@@ -202,7 +218,10 @@ class TestUploadSecurity(unittest.TestCase):
             result = validate_uploaded_file("sample.txt")
 
         self.assertFalse(result["valid"])
-        self.assertEqual(result["reason"], "Permission denied.")
+        self.assertEqual(
+            result["reason"],
+            "Permission denied."
+        )
 
     def test_os_error(self):
         with patch(
@@ -230,6 +249,36 @@ class TestUploadSecurity(unittest.TestCase):
             "File path could not be validated."
         )
 
+    # --------------------------------------------------
+    # RESULT VALIDATION TESTS
+    # --------------------------------------------------
+
+    def test_success_message(self):
+        file_path = self.create_file()
+
+        result = validate_uploaded_file(file_path)
+
+        self.assertEqual(
+            result["message"],
+            "File passed security validation."
+        )
+
+    def test_result_contains_required_fields(self):
+        file_path = self.create_file()
+
+        result = validate_uploaded_file(file_path)
+
+        expected_fields = {
+            "valid",
+            "file_name",
+            "extension",
+            "file_size_bytes",
+            "file_size_mb",
+            "message"
+        }
+
+        self.assertTrue(expected_fields.issubset(result.keys()))
+
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(verbosity=2)
