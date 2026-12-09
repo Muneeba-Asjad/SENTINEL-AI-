@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from backend.database import init_db, get_db, User, ScanRecord, AuditLog
-from backend.mock_engines import run_ai_and_security_pipeline
+from backend.unified_pipeline import run_unified_pipeline
 from parallel_processing.pdc_engine import run_pdc_benchmark
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -95,7 +95,7 @@ async def scan_single_document(file: UploadFile = File(...), db: Session = Depen
     with open(saved_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
-    analysis = run_ai_and_security_pipeline(saved_path, MASKED_DIR)
+    analysis = run_unified_pipeline(saved_path, MASKED_DIR)
 
     record = ScanRecord(
         filename=file.filename,
