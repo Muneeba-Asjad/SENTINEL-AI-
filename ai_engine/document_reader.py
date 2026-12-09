@@ -8,12 +8,8 @@ Module: Document Reader
 Purpose:
     Extract text and metadata from PDF, DOCX and TXT documents.
     Validate uploaded documents before AI analysis.
-    Enforce secure file and extracted-text limits.
+    Enforce centralized security and extracted-text limits.
 """
-
-# ============================================================
-# 1. IMPORTS
-# ============================================================
 
 from pathlib import Path
 from datetime import datetime, timezone
@@ -30,18 +26,21 @@ from ai_engine.security_config import (
 
 
 # ============================================================
-# 2. CONFIGURATION
+# 1. CONFIGURATION
 # ============================================================
 
 SUPPORTED_FORMATS = [".pdf", ".docx", ".txt"]
 
-MAX_FILE_SIZE = 25 * 1024 * 1024  # 25 MB
+# Retained for compatibility with existing code.
+MAX_FILE_SIZE = (
+    SECURITY_CONFIG["MAX_FILE_SIZE_MB"] * 1024 * 1024
+)
 
 MAX_TEXT_LENGTH = SECURITY_CONFIG["MAX_TEXT_LENGTH"]
 
 
 # ============================================================
-# 3. LOGGING CONFIGURATION
+# 2. LOGGING
 # ============================================================
 
 logging.basicConfig(
@@ -53,23 +52,27 @@ logger = logging.getLogger(__name__)
 
 
 # ============================================================
-# 4. DOCUMENT PATH HANDLING
+# 3. PATH HANDLING
 # ============================================================
 
 def get_file_path(file_path):
-    """Convert input path into a standard Path object."""
+    """Convert input into a standard Path object."""
 
     if not isinstance(file_path, (str, Path)):
-        raise TypeError("File path must be a string or Path.")
+        raise TypeError(
+            "File path must be a string or Path."
+        )
 
     if not str(file_path).strip():
-        raise ValueError("File path cannot be empty.")
+        raise ValueError(
+            "File path cannot be empty."
+        )
 
     return Path(file_path).expanduser()
 
 
 # ============================================================
-# 5. DOCUMENT VALIDATION
+# 4. BASIC FILE VALIDATION
 # ============================================================
 
 def validate_file_exists(file_path):
@@ -91,55 +94,78 @@ def validate_file_exists(file_path):
 
 
 def validate_file_format(file_path):
-    """Check whether the document format is supported."""
+    """Check supported document formats."""
 
     file_path = get_file_path(file_path)
 
-    if file_path.suffix.lower() not in SUPPORTED_FORMATS:
+    allowed_extensions = {
+        ext.lower()
+        for ext in SECURITY_CONFIG["ALLOWED_EXTENSIONS"]
+    }
+
+    if file_path.suffix.lower() not in allowed_extensions:
         raise ValueError(
             f"Unsupported format: {file_path.suffix}. "
-            f"Supported formats: {SUPPORTED_FORMATS}"
+            f"Supported formats: {sorted(allowed_extensions)}"
         )
 
     return True
 
 
 def validate_file_not_empty(file_path):
-    """Check whether the document is empty."""
+    """Reject empty documents."""
 
     file_path = get_file_path(file_path)
 
     if file_path.stat().st_size == 0:
-        raise ValueError("Document is empty.")
-
-    return True
-
-
-def validate_file_size(file_path):
-    """Check whether document exceeds maximum size."""
-
-    file_path = get_file_path(file_path)
-
-    file_size = file_path.stat().st_size
-
-    if file_size > MAX_FILE_SIZE:
         raise ValueError(
-            "Document exceeds the 25 MB size limit."
+            "Document is empty."
         )
 
     return True
 
 
+def validate_file_size(file_path):
+    """Check the centralized maximum file size."""
+
+    file_path = get_file_path(file_path)
+
+    file_size = file_path.stat().st_size
+
+    # Read the current configuration instead of relying
+    # on a hardcoded 25 MB limit.
+    maximum_size = (
+        SECURITY_CONFIG["MAX_FILE_SIZE_MB"] * 1024 * 1024
+    )
+
+    if file_size > maximum_size:
+        raise ValueError(
+            "Document exceeds the maximum allowed size."
+        )
+
+    return True
+
+
+# ============================================================
+# 5. COMPLETE SECURITY VALIDATION
+# ============================================================
+
 def validate_file(file_path):
     """
-    Perform all document and upload security validations.
+    Perform document and upload security validation.
 
-    Uses the centralized upload security validator.
+    Checks:
+        - Valid path
+        - No symbolic links
+        - Existing regular file
+        - Allowed extension
+        - Non-empty file
+        - Maximum file size
+        - Centralized upload security validation
     """
 
     file_path = get_file_path(file_path)
 
-    # Reject symbolic links before processing.
     if file_path.is_symlink():
         raise ValueError(
             "Symbolic links are not allowed."
@@ -150,7 +176,6 @@ def validate_file(file_path):
     validate_file_not_empty(file_path)
     validate_file_size(file_path)
 
-    # Centralized security validation.
     security_result = validate_uploaded_file(file_path)
 
     if not security_result.get("valid"):
@@ -170,7 +195,7 @@ def validate_file(file_path):
 
 
 # ============================================================
-# 6. TXT DOCUMENT EXTRACTION
+# 6. TXT EXTRACTION
 # ============================================================
 
 def read_txt(file_path):
@@ -185,7 +210,6 @@ def read_txt(file_path):
             "r",
             encoding="utf-8-sig"
         ) as file:
-
             text = file.read()
 
         logger.info(
@@ -196,9 +220,8 @@ def read_txt(file_path):
         return text
 
     except UnicodeDecodeError as error:
-
         logger.error(
-            "Unable to decode TXT document: %s",
+            "TXT decoding failed: %s",
             file_path.name
         )
 
@@ -207,9 +230,8 @@ def read_txt(file_path):
         ) from error
 
     except OSError as error:
-
         logger.error(
-            "Unable to read TXT document: %s",
+            "TXT reading failed: %s",
             file_path.name
         )
 
@@ -219,11 +241,11 @@ def read_txt(file_path):
 
 
 # ============================================================
-# 7. PDF DOCUMENT EXTRACTION
+# 7. PDF EXTRACTION
 # ============================================================
 
 def read_pdf(file_path):
-    """Extract text from PDF documents page by page."""
+    """Extract PDF text page by page."""
 
     file_path = get_file_path(file_path)
 
@@ -243,7 +265,6 @@ def read_pdf(file_path):
                 pdf_document,
                 start=1
             ):
-
                 extracted_text.append({
                     "page": page_number,
                     "text": page.get_text()
@@ -260,7 +281,6 @@ def read_pdf(file_path):
         raise
 
     except Exception as error:
-
         logger.error(
             "PDF extraction failed: %s",
             file_path.name
@@ -272,7 +292,7 @@ def read_pdf(file_path):
 
 
 # ============================================================
-# 8. DOCX DOCUMENT EXTRACTION
+# 8. DOCX EXTRACTION
 # ============================================================
 
 def read_docx(file_path):
@@ -289,16 +309,13 @@ def read_docx(file_path):
 
         # Extract paragraphs.
         for paragraph in document.paragraphs:
-
             if paragraph.text.strip():
-
                 extracted_text.append(
                     paragraph.text.strip()
                 )
 
         # Extract tables.
         for table in document.tables:
-
             for row in table.rows:
 
                 row_text = [
@@ -319,7 +336,6 @@ def read_docx(file_path):
         return extracted_text
 
     except Exception as error:
-
         logger.error(
             "DOCX extraction failed: %s",
             file_path.name
@@ -338,7 +354,9 @@ def normalize_text(text):
     """Normalize extracted document text."""
 
     if not isinstance(text, str):
-        raise TypeError("Input must be a string.")
+        raise TypeError(
+            "Input must be a string."
+        )
 
     text = text.replace("\r\n", "\n")
     text = text.replace("\r", "\n")
@@ -358,14 +376,7 @@ def normalize_text(text):
 # ============================================================
 
 def validate_extracted_content(text):
-    """
-    Validate extracted content.
-
-    Checks:
-        - Correct text type
-        - Non-empty content
-        - Maximum text length
-    """
+    """Validate extracted text before AI analysis."""
 
     if not isinstance(text, str):
         raise TypeError(
@@ -390,11 +401,11 @@ def validate_extracted_content(text):
 
 
 # ============================================================
-# 11. UNIFIED DOCUMENT EXTRACTION
+# 11. UNIFIED EXTRACTION
 # ============================================================
 
 def extract_text(file_path):
-    """Extract text from PDF, DOCX or TXT documents."""
+    """Extract and normalize PDF, DOCX or TXT content."""
 
     file_path = get_file_path(file_path)
 
@@ -403,11 +414,9 @@ def extract_text(file_path):
     extension = file_path.suffix.lower()
 
     if extension == ".txt":
-
         text = read_txt(file_path)
 
     elif extension == ".pdf":
-
         extracted_data = read_pdf(file_path)
 
         text = "\n".join(
@@ -416,13 +425,11 @@ def extract_text(file_path):
         )
 
     elif extension == ".docx":
-
         extracted_data = read_docx(file_path)
 
         text = "\n".join(extracted_data)
 
     else:
-
         raise ValueError(
             "Unsupported document format."
         )
@@ -435,7 +442,7 @@ def extract_text(file_path):
 
 
 # ============================================================
-# 12. DOCUMENT METADATA EXTRACTION
+# 12. DOCUMENT METADATA
 # ============================================================
 
 def get_document_metadata(file_path):
@@ -449,43 +456,30 @@ def get_document_metadata(file_path):
 
     metadata = {
         "file_name": file_path.name,
-
         "file_extension": file_path.suffix.lower(),
-
         "file_size_bytes": file_stats.st_size,
-
         "file_size_kb": round(
             file_stats.st_size / 1024,
             2
         ),
-
         "last_modified": datetime.fromtimestamp(
             file_stats.st_mtime,
             tz=timezone.utc
         ).isoformat()
     }
 
-    # PDF metadata.
     if file_path.suffix.lower() == ".pdf":
-
         try:
             with pymupdf.open(file_path) as pdf_document:
-
                 metadata["page_count"] = len(pdf_document)
-
-                metadata["pdf_metadata"] = (
-                    pdf_document.metadata
-                )
+                metadata["pdf_metadata"] = pdf_document.metadata
 
         except Exception as error:
-
             raise ValueError(
                 "Unable to extract PDF metadata."
             ) from error
 
-    # DOCX metadata.
     elif file_path.suffix.lower() == ".docx":
-
         try:
             document = Document(file_path)
 
@@ -498,7 +492,6 @@ def get_document_metadata(file_path):
             )
 
         except Exception as error:
-
             raise ValueError(
                 "Unable to extract DOCX metadata."
             ) from error
@@ -512,11 +505,11 @@ def get_document_metadata(file_path):
 
 
 # ============================================================
-# 13. DOCUMENT TEXT STATISTICS
+# 13. TEXT STATISTICS
 # ============================================================
 
 def get_text_statistics(text):
-    """Calculate extracted document text statistics."""
+    """Calculate document text statistics."""
 
     if not isinstance(text, str):
         raise TypeError(
@@ -524,7 +517,6 @@ def get_text_statistics(text):
         )
 
     words = text.split()
-
     lines = text.splitlines()
 
     paragraphs = [
@@ -533,25 +525,20 @@ def get_text_statistics(text):
         if paragraph.strip()
     ]
 
-    statistics = {
+    return {
         "character_count": len(text),
-
         "word_count": len(words),
-
         "line_count": len(lines),
-
         "paragraph_count": len(paragraphs)
     }
 
-    return statistics
-
 
 # ============================================================
-# 14. BATCH DOCUMENT EXTRACTION
+# 14. BATCH EXTRACTION
 # ============================================================
 
 def extract_multiple_documents(file_paths):
-    """Extract text from multiple documents safely."""
+    """Extract multiple documents independently."""
 
     if isinstance(file_paths, (str, Path)):
         raise TypeError(
@@ -576,7 +563,6 @@ def extract_multiple_documents(file_paths):
 
         except Exception as error:
 
-            # Avoid exposing document contents in logs.
             logger.error(
                 "Batch extraction failed: %s",
                 type(error).__name__
@@ -607,30 +593,25 @@ def analyze_document(file_path):
     try:
         file_path = get_file_path(file_path)
 
-        # Validate file before any extraction.
         validate_file(file_path)
 
         extracted_text = extract_text(file_path)
 
         metadata = get_document_metadata(file_path)
 
-        statistics = get_text_statistics(
-            extracted_text
-        )
-
-        result = {
-            "status": "success",
-            "text": extracted_text,
-            "metadata": metadata,
-            "statistics": statistics
-        }
+        statistics = get_text_statistics(extracted_text)
 
         logger.info(
             "Document analysis completed: %s",
             file_path.name
         )
 
-        return result
+        return {
+            "status": "success",
+            "text": extracted_text,
+            "metadata": metadata,
+            "statistics": statistics
+        }
 
     except Exception as error:
 
@@ -683,7 +664,6 @@ def main():
                 print(f"{key}: {value}")
 
             print("\n--- EXTRACTED TEXT ---")
-
             print(result["text"])
 
         else:
@@ -693,16 +673,15 @@ def main():
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
 
-    except Exception as error:
+    except Exception:
         logger.exception(
             "Unexpected error in document reader."
         )
-
-        print("\nUnexpected error:", error)
+        print("\nUnexpected error occurred.")
 
 
 # ============================================================
-# 17. PROGRAM ENTRY POINT
+# 17. ENTRY POINT
 # ============================================================
 
 if __name__ == "__main__":
