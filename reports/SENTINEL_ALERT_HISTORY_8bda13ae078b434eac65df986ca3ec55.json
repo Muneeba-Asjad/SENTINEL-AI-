@@ -1,0 +1,19 @@
+{
+    "history_id": "8bda13ae078b434eac65df986ca3ec55",
+    "created_at": "2026-12-01T18:21:14.869224+00:00",
+    "total_alerts": 1,
+    "privacy_safe": true,
+    "alerts": [
+        {
+            "alert_id": "alert001",
+            "alert_type": "Document Risk",
+            "severity": "Critical",
+            "priority": 1,
+            "document_name": "employee_records.txt",
+            "description": "Document has Critical risk.",
+            "recommendation": "Investigate access permissions.",
+            "action_required": "Immediate investigation required.",
+            "created_at": "2026-12-01T18:21:14.869224+00:00"
+        }
+    ]
+}

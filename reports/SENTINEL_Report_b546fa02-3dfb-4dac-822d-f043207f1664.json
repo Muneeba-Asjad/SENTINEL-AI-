@@ -1,0 +1,144 @@
+{
+    "report_metadata": {
+        "report_id": "b546fa02-3dfb-4dac-822d-f043207f1664",
+        "generated_at": "2026-11-30T04:19:32.742849+00:00",
+        "system": "SENTINEL AI",
+        "version": "1.0",
+        "document_name": "sample.txt",
+        "report_type": "Sensitive Data Security Assessment"
+    },
+    "document_statistics": {
+        "character_count": 96,
+        "word_count": 9,
+        "line_count": 4
+    },
+    "security_overview": {
+        "total_findings": 4,
+        "risk_score": 80.58,
+        "risk_level": "High",
+        "average_finding_risk": 70.13,
+        "highest_finding_risk": 100
+    },
+    "sensitive_findings": [
+        {
+            "type": "Email",
+            "category": "Contact Information",
+            "severity": "Unknown",
+            "confidence": 0.99,
+            "risk_score": 45,
+            "start": 16,
+            "end": 32,
+            "line": 1,
+            "column": 17,
+            "masked": true
+        },
+        {
+            "type": "CNIC",
+            "category": "Personal Identifiable Information",
+            "severity": "Unknown",
+            "confidence": 0.99,
+            "risk_score": 90,
+            "start": 39,
+            "end": 54,
+            "line": 2,
+            "column": 7,
+            "masked": true
+        },
+        {
+            "type": "Phone Number",
+            "category": "Contact Information",
+            "severity": "Unknown",
+            "confidence": 0.99,
+            "risk_score": 50,
+            "start": 62,
+            "end": 73,
+            "line": 3,
+            "column": 8,
+            "masked": true
+        },
+        {
+            "type": "Password",
+            "category": "Credentials and Secrets",
+            "severity": "Unknown",
+            "confidence": 0.97,
+            "risk_score": 100,
+            "start": 84,
+            "end": 96,
+            "line": 4,
+            "column": 11,
+            "masked": true
+        }
+    ],
+    "category_statistics": {
+        "total_findings": 4,
+        "category_statistics": {
+            "Contact Information": {
+                "total_findings": 2,
+                "percentage": 50.0
+            },
+            "Personal Identifiable Information": {
+                "total_findings": 1,
+                "percentage": 25.0
+            },
+            "Credentials and Secrets": {
+                "total_findings": 1,
+                "percentage": 25.0
+            }
+        },
+        "type_statistics": {
+            "Email": {
+                "total_findings": 1,
+                "percentage": 25.0
+            },
+            "CNIC": {
+                "total_findings": 1,
+                "percentage": 25.0
+            },
+            "Phone Number": {
+                "total_findings": 1,
+                "percentage": 25.0
+            },
+            "Password": {
+                "total_findings": 1,
+                "percentage": 25.0
+            }
+        },
+        "most_common_category": "Contact Information",
+        "most_common_category_count": 2,
+        "most_common_type": "Email",
+        "most_common_type_count": 1
+    },
+    "duplicate_analysis": {
+        "total_duplicate_groups": 0,
+        "total_duplicate_occurrences": 0,
+        "duplicates_by_type": {}
+    },
+    "nlp_analysis": {
+        "total_entities": 7,
+        "entities_by_type": {
+            "Email": 1,
+            "Organization": 1,
+            "CNIC": 1,
+            "Date": 2,
+            "Phone Number": 1,
+            "Person": 1
+        }
+    },
+    "risk_factors": [
+        "At least one finding has a critical individual risk score.",
+        "Document contains password-related information.",
+        "Personal identity information was detected."
+    ],
+    "recommendations": "SENTINEL AI - SMART SECURITY ACTION PLAN\n=======================================================\nDocument Risk: 90/100\nRisk Level: Critical\nTotal Findings: 4\nTotal Recommendations: 10\n\nOVERALL ASSESSMENT\n-------------------------------------------------------\nImmediate security action is required. Prioritize critical findings first.\n\nPRIORITY DISTRIBUTION\n-------------------------------------------------------\nCritical: 4\nHigh: 3\nMedium: 2\nLow: 1\n\nRECOMMENDED SECURITY ACTIONS\n-------------------------------------------------------\n1. [Critical] Change the exposed password immediately.\n   Data Type: Password\n   Risk Score: 100/100\n   Category: Credential Security\n\n2. [Critical] Enable multi-factor authentication.\n   Data Type: Password\n   Risk Score: 100/100\n   Category: Account Protection\n\n3. [Critical] Mask the CNIC before sharing the document.\n   Data Type: CNIC\n   Risk Score: 90/100\n   Category: Data Masking\n\n4. [Critical] Restrict access to authorized users.\n   Data Type: CNIC\n   Risk Score: 90/100\n   Category: Access Control\n\n5. [High] Use a password manager to store credentials securely.\n   Data Type: Password\n   Risk Score: 100/100\n   Category: Password Management\n\n6. [High] Avoid storing unnecessary identity information.\n   Data Type: CNIC\n   Risk Score: 90/100\n   Category: Data Minimization\n\n7. [High] Mask phone numbers before external sharing.\n   Data Type: Phone Number\n   Risk Score: 50/100\n   Category: Privacy Protection\n\n8. [Medium] Restrict access to personal contact information.\n   Data Type: Phone Number\n   Risk Score: 50/100\n   Category: Access Control\n\n9. [Medium] Mask email addresses in publicly shared documents.\n   Data Type: Email\n   Risk Score: 45/100\n   Category: Privacy Protection\n\n10. [Low] Avoid publishing unnecessary email lists.\n   Data Type: Email\n   Risk Score: 45/100\n   Category: Data Minimization\n",
+    "masked_document": "Employee Email: t***@muneeba.com\nCNIC: *****-****970-6\nPhone: *******4741\nPassword: *******@****",
+    "masking_summary": {
+        "total_masked": 4,
+        "masked_by_type": {
+            "Password": 1,
+            "Phone Number": 1,
+            "CNIC": 1,
+            "Email": 1
+        },
+        "strategy": "type_specific"
+    }
+}

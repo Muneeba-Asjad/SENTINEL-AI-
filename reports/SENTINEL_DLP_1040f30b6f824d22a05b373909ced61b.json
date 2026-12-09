@@ -1,0 +1,28 @@
+{
+    "report_metadata": {
+        "report_id": "1040f30b6f824d22a05b373909ced61b",
+        "system": "SENTINEL AI",
+        "report_type": "Data Loss Prevention",
+        "generated_at": "2026-11-30T03:50:25.066623+00:00",
+        "privacy_safe": true
+    },
+    "document_classification": {
+        "level": "Public",
+        "classification_score": 0.0,
+        "total_findings": 0
+    },
+    "category_summary": {},
+    "policy_analysis": {
+        "total_violations": 0,
+        "violations": []
+    },
+    "handling_rules": [
+        "Normal sharing is permitted.",
+        "Review content before publishing."
+    ],
+    "security_overview": {
+        "classification": "Public",
+        "total_findings": 0,
+        "dlp_policy_violations": 0
+    }
+}

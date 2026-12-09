@@ -1,0 +1,10 @@
+{
+    "event_id": "5e3e0f38-7697-49bf-bc89-bf44a612c990",
+    "event_type": "DOCUMENT_ANALYSIS_STARTED",
+    "description": "Document analysis process started.",
+    "severity": "INFO",
+    "actor": "SENTINEL_AI",
+    "document_name": "employee_records.pdf",
+    "timestamp": "2026-12-01T20:39:43.508612+00:00",
+    "privacy_safe": true
+}
