@@ -6,10 +6,13 @@ Connects:
 - Sensitive Data Classifier
 - NLP Entity Recognition
 - Duplicate Detection
-- Risk Assessment
+- Standard and Advanced Risk Assessment
 - Explainable AI
 - Smart Recommendations
 - Sensitive Data Masking
+- Detection Confidence Analysis
+- Detection Error Analysis
+- AI Detection Benchmarking
 """
 
 from ai_engine.classifier import (
@@ -28,16 +31,29 @@ from ai_engine.duplicate_detection import (
 )
 
 from ai_engine.risk_assessment import calculate_advanced_risk
-
 from ai_engine.masking import mask_document
+from ai_engine.recommendations import generate_action_plan
 
-from ai_engine.recommendations import (
-    generate_action_plan
+from ai_engine.confidence_analyzer import (
+    analyze_detection_confidence
+)
+
+from ai_engine.detection_error_analyzer import (
+    analyze_detection_errors
+)
+
+from ai_engine.benchmark_evaluator import (
+    run_detection_benchmark
 )
 
 
-def analyze_document(text, masking_strategy="type_specific",
-                    enable_nlp=True):
+def analyze_document(
+    text,
+    masking_strategy="type_specific",
+    enable_nlp=True,
+    expected_entities=None,
+    benchmark_suites=None
+):
     """
     Run the complete SENTINEL AI analysis pipeline.
 
@@ -45,6 +61,8 @@ def analyze_document(text, masking_strategy="type_specific",
         text: Extracted document text.
         masking_strategy: full, partial or type_specific.
         enable_nlp: Enable optional spaCy NER.
+        expected_entities: Optional manually verified entity labels.
+        benchmark_suites: Optional list of benchmark datasets.
 
     Returns:
         Complete structured analysis report.
@@ -63,8 +81,21 @@ def analyze_document(text, masking_strategy="type_specific",
     ):
         raise ValueError("Invalid masking strategy.")
 
+    if expected_entities is not None and not isinstance(
+        expected_entities, list
+    ):
+        raise TypeError("Expected entities must be a list.")
+
+    if benchmark_suites is not None and not isinstance(
+        benchmark_suites, list
+    ):
+        raise TypeError("Benchmark suites must be a list.")
+
     # STEP 1: Sensitive data detection
     findings = classify_text(text)
+
+    if not isinstance(findings, list):
+        raise ValueError("Classifier returned invalid findings.")
 
     # STEP 2: Individual finding risk assessment
     assessed_findings = calculate_risk(findings)
@@ -115,6 +146,28 @@ def analyze_document(text, masking_strategy="type_specific",
         assessed_findings
     )
 
+    # STEP 11: Detection confidence analysis
+    confidence_report = analyze_detection_confidence(text)
+
+    # STEP 12: Optional detection error analysis
+    error_report = None
+
+    if expected_entities is not None:
+        error_report = analyze_detection_errors([
+            {
+                "text": text,
+                "expected": expected_entities
+            }
+        ])
+
+    # STEP 13: Optional multi-dataset benchmarking
+    benchmark_report = None
+
+    if benchmark_suites is not None:
+        benchmark_report = run_detection_benchmark(
+            benchmark_suites
+        )
+
     return {
         "system": "SENTINEL AI",
         "status": "Analysis Completed",
@@ -145,62 +198,123 @@ def analyze_document(text, masking_strategy="type_specific",
 
         "category_statistics": category_statistics,
 
-        "masking": masking_report
+        "masking": masking_report,
+
+        "confidence_analysis": confidence_report,
+
+        "detection_error_analysis": error_report,
+
+        "benchmark_analysis": benchmark_report,
+
+        "integration_status": {
+            "classifier": True,
+            "nlp": True,
+            "risk_assessment": True,
+            "duplicate_detection": True,
+            "explainable_ai": True,
+            "recommendations": True,
+            "masking": True,
+            "confidence_analysis": True,
+            "error_analysis": error_report is not None,
+            "benchmark_analysis": benchmark_report is not None
+        }
     }
 
 
 def print_analysis_summary(report):
-    """Print a readable privacy-safe analysis summary."""
+    """Print a readable analysis summary without raw sensitive values."""
+
+    if not isinstance(report, dict):
+        raise ValueError("Analysis report must be a dictionary.")
 
     print("\nSENTINEL AI - DOCUMENT ANALYSIS")
-    print("=" * 50)
+    print("=" * 55)
 
-    print("Status:", report["status"])
+    print("Status:", report.get("status", "Unknown"))
 
-    document = report["document"]
+    document = report.get("document", {})
 
     print("\nDOCUMENT INFORMATION")
-    print("Characters:", document["character_count"])
-    print("Words:", document["word_count"])
-    print("Lines:", document["line_count"])
+    print("Characters:", document.get("character_count", 0))
+    print("Words:", document.get("word_count", 0))
+    print("Lines:", document.get("line_count", 0))
 
-    detection = report["detection"]
+    detection = report.get("detection", {})
 
     print("\nSENSITIVE DATA DETECTION")
-    print("Total Findings:", detection["total_findings"])
+    print("Total Findings:", detection.get("total_findings", 0))
 
-    standard = report["risk_assessment"]["standard"]
-    advanced = report["risk_assessment"]["advanced"]
+    risk = report.get("risk_assessment", {})
+    advanced = risk.get("advanced", {})
 
     print("\nRISK ASSESSMENT")
-    print("Standard Risk:", standard)
-    print("Advanced Risk Score:", advanced["risk_score"])
-    print("Advanced Risk Level:", advanced["risk_level"])
+    print("Standard Risk:", risk.get("standard"))
+    print("Advanced Risk Score:", advanced.get("risk_score"))
+    print("Advanced Risk Level:", advanced.get("risk_level"))
 
-    duplicates = report["duplicate_analysis"]
+    duplicates = report.get("duplicate_analysis", {})
 
     print("\nDUPLICATE ANALYSIS")
     print(
         "Duplicate Groups:",
-        duplicates["total_duplicate_groups"]
+        duplicates.get("total_duplicate_groups", 0)
     )
+
+    nlp = report.get("nlp_analysis", {})
 
     print("\nNLP ANALYSIS")
-    print(
-        "Total Entities:",
-        report["nlp_analysis"]["total_entities"]
-    )
+    print("Total Entities:", nlp.get("total_entities", 0))
+
+    masking = report.get("masking", {})
 
     print("\nMASKING")
-    print(
-        "Total Masked:",
-        report["masking"]["total_masked"]
-    )
+    print("Total Masked:", masking.get("total_masked", 0))
+
+    confidence = report.get("confidence_analysis", {})
+
+    print("\nDETECTION CONFIDENCE")
+    print("Average Confidence:", confidence.get("average_confidence"))
+    print("Scored Findings:", confidence.get("scored_findings", 0))
+
+    error_report = report.get("detection_error_analysis")
+
+    print("\nDETECTION ERROR ANALYSIS")
+
+    if error_report is None:
+        print("Not performed - expected labels not provided.")
+    else:
+        print(
+            "False Positives:",
+            error_report.get("false_positive_count", 0)
+        )
+        print(
+            "False Negatives:",
+            error_report.get("false_negative_count", 0)
+        )
+
+    benchmark = report.get("benchmark_analysis")
+
+    print("\nBENCHMARK ANALYSIS")
+
+    if benchmark is None:
+        print("Not performed - benchmark datasets not provided.")
+    else:
+        metrics = benchmark.get("overall_metrics", {})
+        print("Total Suites:", benchmark.get("total_suites", 0))
+        print("Precision:", metrics.get("precision", 0))
+        print("Recall:", metrics.get("recall", 0))
+        print("F1 Score:", metrics.get("f1_score", 0))
 
     print("\nRECOMMENDATIONS")
-    print(report["recommendations"])
+    print(report.get("recommendations"))
 
-    print("\n" + "=" * 50)
+    print("\nINTEGRATION STATUS")
+    for module, active in report.get(
+        "integration_status", {}
+    ).items():
+        print(f"{module}: {'Active' if active else 'Not enabled'}")
+
+    print("\n" + "=" * 55)
 
 
 if __name__ == "__main__":
@@ -225,5 +339,5 @@ if __name__ == "__main__":
     print_analysis_summary(report)
 
     print("\nMASKED DOCUMENT")
-    print("-" * 50)
+    print("-" * 55)
     print(report["masking"]["masked_text"])
