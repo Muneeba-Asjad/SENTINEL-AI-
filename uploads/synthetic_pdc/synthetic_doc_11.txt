@@ -1,0 +1,7 @@
+Employee Record #11
+Name: Ali Raza
+CNIC: 35202-4829102-1
+Email: user11@enterprise.pk
+Phone: +92300-1234562
+API_KEY: sk-live9876543210abcdef11
+IBAN: PK36SCBL0000001123456702

@@ -1,0 +1,13 @@
+************ EMPLOYEE & CLOUD AUDIT RECORD
+==========================================
+Employee Name: Ahmed Raza
+CNIC Number: *****-****234-7
+Personal Email: a***********@gmail.com
+Phone Contact: +**-***-***1290
+Salary IBAN: PK36SCBL************6702
+Credit Card Ref: 4532-7512-8901-4421
+Production Server Credentials:
+DB_HOST=10.24.88.**
+API_KEY=**-****-********************************
+AWS_SECRET_KEY=*************/*******/******************
+DB_PASSWORD=*****@************!

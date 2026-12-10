@@ -1,0 +1,7 @@
+Employee Record #7
+Name: Ali Raza
+CNIC: *****-****107-1
+Email: u****@enterprise.pk
+Phone: +*****-***4567
+API_KEY: **-**********************
+IBAN: PK36SCBL************6707

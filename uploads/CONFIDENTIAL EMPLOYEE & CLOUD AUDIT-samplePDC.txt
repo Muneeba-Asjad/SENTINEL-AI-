@@ -1,0 +1,14 @@
+CONFIDENTIAL EMPLOYEE & CLOUD AUDIT RECORD
+==========================================
+Employee Name: Ahmed Raza
+CNIC Number: 35202-4891234-7
+Personal Email: ahmed.raza99@gmail.com
+Phone Contact: +92-300-8451290
+Salary IBAN: PK36SCBL0000001123456702
+Credit Card Ref: 4532-7512-8901-4421
+
+Production Server Credentials:
+DB_HOST=10.24.88.14
+API_KEY=sk-live-99887766554433221100aabbccddeeff
+AWS_SECRET_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+DB_PASSWORD=Admin@Sentinel2026!
