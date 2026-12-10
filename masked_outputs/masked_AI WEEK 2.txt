@@ -1,0 +1,570 @@
+Artificial Intelligence
+Week -02
+Chapter 2: Intelligent Agents
+1
+Agent + Rationality
+What is an agent?
+What counts as “doing the
+right thing”?
+2
+PEAS +
+Environment
+What task does the agent
+face?
+What information and
+uncertainty exist?
+3
+Agent Architectures
+How can the agent choose
+actions?
+How can it improve over time?
+Components of an AI System: What is Intelligent Agent?
+An agent perceives its environment through sensors , and
+acts on that environment through actuators.
+Human agent
+Eyes/ears → hands/legs/voice
+Robot agent
+Cameras/LiDAR → motors/grippers
+Software agent
+APIs/logs → messages, recommendations,
+tool calls
+3
+Ø
+The agent’s behaviour is described by its function  that maps percept to action
+2. How Agents should Act?
+Ø An agents includes factor known as;
+- a rational agent that does the right thing. (what is this?)
+- Obviously, this is better than doing the wrong thing, but what does it mean?
+Ø As a first approximation, we will say that the right action is the one that will cause
+the agent to be most successful.
+•
+That leaves us with the problem of deciding “how” and “when” to evaluate the
+agent's success.
+Ø Solution is;
+- A fixed performance measure evaluates the sequence of observed action effects
+on the environment.
+How Agents should Act?
+Performance measures shape behavior: Vacuum-cleaner
+How Agents should Act?
+Performance measures shape behavior: Vacuum-cleaner
+Measure A: “Dirt
+removed”
+The agent may keep moving
+even when the room is
+already clean.
+Problem: rewards activity,
+not overall quality.
+Measure B: “Clean
+squares”
+Better: rewards the state we
+care about.
+But it may still waste energy
+or make excessive noise.
+Measure C: Balanced
+score
+Cleanliness + time + energy
++ noise + safety.
+A good measure reflects the
+real objective and important
+costs.
+Design lesson: what you measure is what the agent will optimize.
+How Agents should Act?
+üThe “when” of evaluating performance measure is also important.
+-
+If we measured how much dirt the agent had cleaned up in the
+first hour of the day.
+- either we query for appreciation or punishment to get positive
+PEAS is a simple way to describe the task environment of an
+intelligent agent.
+P
+Performance
+measure
+How do we judge
+success?
+E
+Environment
+Where does the
+agent operate?
+A
+Actuators
+How can it act?
+S
+Sensors
+What can it
+perceive?
+How Agents should Act?
+How Agents should Act?
+Quick class activity: design the metric
+AUTONOMOUS TAXI
+What should “good performance”
+mean?
+How Agents should Act?
+Quick class activity: design the metric
+AUTONOMOUS TAXI
+What should “good performance”
+mean?
+Safety
+collisions, traffic rules
+Efficiency
+travel time, fuel/energy
+Comfort
+smooth braking, passenger experience
+Profit / cost
+fare, operating cost
+Fairness
+service quality across users
+Reliability
+reaching the correct destination
+How Agents should Act?
+PEAS example: autonomous taxi
+TASK DESIGN
+P
+Safe, legal, fast, comfortable, energy-efficient, profitable
+E
+Roads, traffic, pedestrians, passengers, weather, maps, traffic rules
+A
+Steering, accelerator, brake, indicators, horn, display / communication
+S
+Cameras, LiDAR/radar, GPS, speedometer, map data, engine sensors
+PEAS describes the task. It does not yet say whether we will use
+rules, search, planning, machine learning, or another method.
+Task-environment properties
+These properties tell us how difficult the decision problem is — and what kind of
+agent we may need.
+Observable
+Fully ↔Partially
+Uncertainty
+Deterministic ↔Stochastic
+Dependence
+Episodic ↔Sequential
+Change
+Static ↔Dynamic /
+Semidynamic
+State/action space
+Discrete ↔Continuous
+Participants
+Single-agent ↔Multiagent
+How Agents should Act?
+Task-environment properties
+How Agents should Act?
+1. Fully observable vs. partially observable
+Fully observable
+The sensors give access to all information
+relevant for choosing the next action.
+Partially observable
+Some relevant state is hidden, noisy, missing,
+or only indirectly observed.
+Example: chess board state
+Example: taxi driving
+Question to ask “Can the agent directly observe everything it needs to make the decision?”
+Task-environment properties
+How Agents should Act?
+2. Deterministic and stochastic
+Deterministic
+Given the current state and action,
+the next state is fixed.
+Example: solving a standard
+Sudoku puzzle.
+Stochastic
+Outcomes involve uncertainty or
+randomness; the same action can
+lead to different results.
+Example: driving in traffic.
+Task-environment properties
+How Agents should Act?
+3. Episodic vs. Sequential
+Episodic
+Each decision is independent. The current
+action does not affect the next episode.
+Sequential
+Current actions change future states, so the
+agent must consider long-term
+consequences.
+Example: classify one photo
+Example: driving or chess
+Rule of Thumb
+“If the agent must “think ahead,” the task is sequential.”
+Task-environment properties
+How Agents should Act?
+4. Static, dynamic, and semidynamic
+Static
+The world does not change
+while the agent is deciding.
+Example: solving a
+standard Sudoku puzzle.
+Dynamic
+The world can change while
+the agent is thinking.
+Example: Taxi driving
+Semidynamic
+The world state stays the
+same, but the performance
+score changes with time.
+Example: Chess with a
+clock
+Why it matters A dynamic world rewards faster sensing and action;
+long deliberation can make information stale.
+Task-environment properties
+How Agents should Act?
+5–6. Discrete/continuous and single/multiagent
+Discrete
+A limited set of distinct states, percepts, or
+actions.
+Example: legal moves in chess.
+Continuous
+States, percepts, time, or actions vary over a
+range of values.
+Example: speed and steering angle while
+driving.
+Example: speed and steering
+angle while driving
+Single-agent
+The agent acts without another decision-
+making agent in the task.
+Multiagent
+Other agents cooperate, compete, or
+simply make their own decisions.
+• Fully observable vs. partially observable
+• Deterministic vs. stochastic / strategic
+• Episodic vs. sequential
+• Static vs. dynamic
+• Discrete vs. continuous
+• Single agent vs. multiagent
+Environments
+Observ
+able
+Determi
+nistic
+Episodic
+Static
+Discrete
+Agents
+Chess with a
+clock
+Task-environment properties
+How Agents should Act?
+Environments
+Observable
+Deterministic
+Episodic
+Static
+Discrete
+Agents
+Chess with a
+clock
+Fully
+Strategic
+Sequential
+Semi
+Discrete
+Multi
+Task-environment properties
+How Agents should Act?
+Environments
+Obser
+vable
+Determi
+nistic
+Episodic
+Static
+Discrete
+Agents
+Chess with a
+clock
+Fully
+Strategic
+Sequential
+Semi
+Discrete
+Multi
+Taxi driving
+• Fully observable vs. partially observable
+• Deterministic vs. stochastic / strategic
+• Episodic vs. sequential
+• Static vs. dynamic
+• Discrete vs. continuous
+• Single agent vs. multiagent
+Task-environment properties
+How Agents should Act?
+Environments
+Observable
+Deterministic Episodic
+Static
+Discrete
+Agents
+Chess with a
+clock
+Fully
+Strategic
+Sequential
+Semi
+Discrete
+Multi
+Taxi driving
+Partial
+Stochastic
+Sequential
+Dynamic
+Continuous
+Multi
+Task-environment properties
+How Agents should Act?
+Environments
+Observ
+able
+Determini
+stic
+Episodic
+Static
+Discrete
+Agent
+s
+Chess with a clock
+Fully
+Strategic
+Sequential
+Semi
+Discrete
+Multi
+Taxi driving
+Partial
+Stochastic
+Sequential
+Dynamic
+Continuou
+s
+Multi
+Medical diagnosis
+Task-environment properties
+How Agents should Act?
+• Fully observable vs. partially observable
+• Deterministic vs. stochastic / strategic
+• Episodic vs. sequential
+• Static vs. dynamic
+• Discrete vs. continuous
+• Single agent vs. multiagent
+Environments
+Observable
+Deterministic
+Episodic
+Static
+Discrete
+Agents
+Chess with a clock
+Fully
+Strategic
+Sequential
+Semi
+Discrete
+Multi
+Taxi driving
+Partial
+Stochastic
+Sequential
+Dynamic
+Continuou
+s
+Multi
+Medical diagnosis
+Partial
+Stochastic
+Sequential
+Dynamic
+Continuous
+Single
+Task-environment properties
+How Agents should Act?
+Environments
+Observa
+ble
+Determinis
+tic
+Episodic
+Static
+Discrete
+Agents
+Chess with a
+clock
+Fully
+Strategic
+Sequential
+Semi
+Discrete
+Multi
+Taxi driving
+Partial
+Stochastic
+Sequential
+Dynamic
+Continuou
+s
+Multi
+Medical
+diagnosis
+Partial
+Stochastic
+Sequential
+Dynamic
+Continuous
+Single
+Image
+classification
+Task-environment properties
+How Agents should Act?
+• Fully observable vs. partially observable
+• Deterministic vs. stochastic / strategic
+• Episodic vs. sequential
+• Static vs. dynamic
+• Discrete vs. continuous
+• Single agent vs. multiagent
+Environments
+Observable
+Deterministi
+c
+Episodic
+Static
+Discrete
+Agents
+Chess with a clock
+Fully
+Strategic
+Sequential
+Semi
+Discrete
+Multi
+Taxi driving
+Partial
+Stochastic
+Sequential
+Dynamic
+Continuous
+Multi
+Medical diagnosis
+Partial
+Stochastic
+Sequential
+Dynamic
+Continuous
+Single
+Image
+classification
+Fully
+Deterministic
+Episodic
+Semi
+Discrete
+Single
+Task-environment properties
+How Agents should Act?
+Types of agents (increasing in generality and ability to
+handle complex environments).
+1. Simple reflex agents
+2. Model-based reflex
+3. Goal-based agents
+4. Utility-based agents
+5. Learning agent
+Agent Types
+Agent Types
+1. Simple Reflex Agent
+Ø Simple reflex agents act only on the basis of the current
+percept, ignoring the rest of the percept history.
+Ø The agent function is based on the condition-action rule:
+- if condition then action.
+Example:
+Imagine yourself as the driver of the automated taxi. If the car in
+front brakes and its brake lights come on, then you should notice
+this and initiate braking.
+if car-in-front-is-braking then initiate-braking
+Agent Types
+1. Simple Reflex Agent
+Example we covered in lab:
+Ø Store previously-observed information.
+Ø Can reason about unobserved aspects of current state
+Agent Types
+2. Model-based reflex Agent
+Agent Types
+2. Model-based reflex Agent
+Example we covered in lab:
+Ø Knowing about the current state of the environment;
+- is not always enough to decide what to do.
+For example: at a road junction, the taxi can turn left, right, or go
+straight on.
+The right decision depends on where the taxi is trying to get to.
+Ø In other words, the agent needs some sort of goal information.
+- describes situations that are desirable.
+(We will cover goal-based agents in next 4 lectures)
+Agent Types
+3. Goal-based Agent
+• Goal reflects desires of agents.
+• May project actions to see if consistent with goals.
+• Takes time, world may change during reasoning.
+Agent Types
+3. Goal-based Agent
+Ø Goals alone are not really enough to generate high-quality
+behavior.
+For example, there are many action sequences that will get the
+taxi to its destination, thereby achieving goal but some are quicker,
+safer, more reliable, or cheaper than others
+Agent Types
+4. Utility-based Agent
+Ø Utility is therefore a function that maps a state onto a real number;
+- describes the associated degree of happiness.
+Agent Types
+4. Utility-based Agent
+We will cover utility-based agents in Week 7 (Adversarial Searches and Game Playing
+Agents)
+Ø Two kind of cases in Utility:
+First, when there are conflicting goals. (for example; speed or safety).
+- the utility function specifies the appropriate trade-off.
+Second, when there are several goals that the agent can aim for, none of
+which can be achieved with certainty, utility function provides a way in
+which the likelihood of success can be weighed up against the
+importance of the goals.
+Ø Learning agent aim to learn new actions as it goes about its
+business, education, commercial industries.
+Ø This still requires some initial knowledge but cuts down on
+the programming greatly.
+Agent Types
+5. Learning Agent
+We will cover learning agents in Week 14 and 15 (Introduction to Machine Learning)
+Examples
+• Autonomous Vehicles (e.g., Tesla Autopilot, Waymo
+• Recommendation Engines (e.g., Netflix, YouTube
+Type
+Uses
+Main strength
+Main limitation
+Simple reflex
+Current percept
+Fast and simple
+No memory / look-ahead
+Model-based
+reflex
+Percept + internal
+state
+Handles hidden state
+Still rule-driven
+Goal-based
+State + goals
+Plans toward desired states
+Goals do not rank alternatives
+Utility-based
+State + utility
+Handles trade-offs /
+uncertainty
+Needs a useful utility model
+Learning
+Experience + feedback
+Adapts over time
+Needs data/feedback; can learn
+poorly
+Type
+Uses
+Main strength
+Main limitation
+Activity (Do it yourself)
+Robot Soccer
+•Performance:
+•Environment:
+•Actuators:
+•Sensors:

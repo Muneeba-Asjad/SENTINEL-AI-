@@ -1,0 +1,349 @@
+Malware Analysis Lab (CY328L)
+Fall 2026
+Air University Kharian Campus
+Department of Cyber Security
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Name of Student:
+_ _ Section:
+_
+_
+Student’s Signature:
+Date:
+_
+Name of Instructor:
+_ Instructor’s Signature:
+_
+Lab # 13:
+Assembly Language and Advanced Static Analysis
+Lab Objectives:
+Lab Setup
+Lab Description:
+
+Before starting the analysis, students must ensure that they:
+o
+Use a Virtual Machine (VM) such as FlareVM (Windows-based) or Remnux (Linux-based).
+o
+Disable Internet access to prevent accidental malware execution.
+o
+Create a dedicated folder to store malware samples securely.
+o
+Change your VM names to your name with registration number. That’s how your name and
+registration will be reflected in your terminal screenshots. If students do not follow this
+instruction, then there 50% marks will be deducted in lab 2 submission and 100% marks in
+next labs.
+Lab File Samples
+o
+Source 1: Please download the malware sample from https://github.com/HuskyHacks/PMAT-labs
+o
+Source 2: Download the practical malware analysis labs from
+https://github.com/rikonaka/PracticalMalwareAnalysis-Labs-Sample
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Tools/Software Requirement:
+Tools/Software
+Purpose
+Cutter
+Free and Open Source RE Platform powered by Rizin
+Lab Description:
+Advanced static analysis is a deeper examination of malware code without execution. It helps in
+understanding malware functionality, obfuscation techniques, and potential threats.
+Basic static techniques are like looking at the outside of a body during an autopsy. You can use static analysis
+to draw some preliminary conclusions, but more in-depth analysis is required to get the whole story. For
+example, you might find that a particular function is imported, but you won’t know how it’s used or whether
+it’s used at all.
+If students already covered the assembly language part, then skip to the next section and go directly to
+practical.
+X86 Disassembly
+Malware authors create programs at the high-level language level and use a compiler to generate machine
+code to be run by the CPU. Conversely, malware analysts and reverse engineers operate at the low-level
+language level; we use a disassembler to generate assembly code that we can read and analyse to figure out
+how a program operates.
+Assembly language is a class of languages. Each assembly dialect is typically used to program a single family of
+microprocessors, such as x86, x64, SPARC, PowerPC, MIPS, and ARM. x86 is by far the most popular
+architecture for PCs. Additionally, most AMD64 or Intel 64 architectures running Windows support x86 32-bit
+binaries. For this reason, most malware is compiled for x86, which will be our focus.
+The x86 Architecture
+The internals of most modern computer architectures (including x86) follow the Von Neumann architecture.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+the CPU contains several components:
+The control unit gets instructions to execute from RAM using a register (the instruction pointer), which stores
+the address of the instruction to execute. Registers are the CPU’s basic data storage units and are often used
+to save time so that the CPU doesn’t need to access RAM. The arithmetic logic unit (ALU) executes an
+instruction fetched from RAM and places the results in registers or memory. The process of fetching and
+executing instruction after instruction is repeated as a program runs.
+
+Main Memory: The main memory (RAM) for a single program can be divided into four major sections.
+Remember that Variables on the stack are local to a specific function or block of code. Their scope is
+limited to the function they are declared in. While the static or global variables in data section can be
+accessible by the whole program. Although the above diagram shows the four major sections of
+memory in a particular order, these pieces may be located throughout memory. For example, there is
+no guarantee that the stack will be lower than the code or vice versa.
+
+Instructions: The building blocks of assembly programs. In x86 assembly, an instruction is made of a
+mnemonic and zero or more operands. The mnemonic is a word that identifies the instruction to
+execute, such as mov, which moves data. Operands are typically used to identify information used by
+the instruction, such as registers or data.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+
+Opcodes and Endianness: Each instruction corresponds to opcodes (operation codes) that tell the
+CPU which operation the program wants to perform. Disassemblers translate opcodes into human-
+readable instructions. 0x42000000 is treated as the value 0x42 because the x86 architecture uses the
+little-endian format. The endianness of data describes whether the most significant (big-endian) or
+least significant (little-endian) byte is ordered first (at the smallest address) within a larger data item.
+Changing between endianness is something malware must do during network communication,
+because network data uses big-endian and an x86 program uses little-endian. Therefore, the IP
+address 127.0.0.* will be represented as 0x7F000001 in big-endian format (over the network) and
+0x0100007F in little-endian format (locally in memory). As a malware analyst, you must be cognizant
+of endian-ness to ensure you don’t accidentally reverse the order of important indicators like an IP
+address.
+
+Operands: Operands are used to identify the data used by an instruction. Three types of operands
+can be used:
+o
+immediate operands are fixed values, such as the 0x42.
+o
+Register operands refer to registers, such as ecx.
+o
+Memory address operands refer to a memory address that contains the value of interest,
+typically denoted by a value, register, or equation between brackets, such as [eax].
+
+Registers: a small amount of data storage available to the CPU, whose contents can be accessed more
+quickly than storage available elsewhere. x86 processors have a collection of registers available for
+use as temporary storage or workspace.
+o
+General registers are used by the CPU during execution. All general registers are 32 bits in
+size and can be referenced as either 32 or 16 bits in assembly code. For example, EDX is used
+to reference the full 32-bit register, and DX is used to reference the lower 16 bits of the EDX
+register.
+o
+Segment registers are used to track sections of memory.
+o
+Status flags are used to make decisions.
+o
+Instruction pointers are used to keep track of the next instruction to execute.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+
+General Registers: These typically store data or memory addresses and are often used
+interchangeably to get things accomplished within the program. However, despite being called
+general registers, they aren’t always used that way.
+Some x86 instructions use specific registers by definition. For example, the multiplication and division
+instructions always use EAX and EDX. In addition to instruction definitions, general registers can be
+used in a consistent fashion throughout a program. The use of registers in a consistent fashion across
+compiled code is known as a convention. Knowledge of the conventions used by compilers allows a
+malware analyst to examine the code more quickly, because time isn’t wasted figuring out the
+context of how a register is being used. For example, the EAX generally contains the return value for
+function calls. Therefore, if you see the EAX register used immediately after a function call, you are
+probably seeing the code manipulate the return value.
+
+Flags: The EFLAGS register is a status register. In the x86 architecture, it is 32 bits in size, and each bit
+is a flag. During execution, each flag is either set (1) or cleared (0) to control CPU operations or
+indicate the results of a CPU operation. The following flags are most important to malware analysis:
+o
+ZF: The zero flag is set when the result of an operation is equal to zero; otherwise, it is
+cleared.
+o
+CF: The carry flag is set when the result of an operation is too large or too small for the
+destination operand; otherwise, it is cleared.
+o
+SF: The sign flag is set when the result of an operation is negative or cleared when the result
+is positive. This flag is also set when the most significant bit is set after an arithmetic
+operation.
+o
+TF: The trap flag is used for debugging. The x86 processor will execute only one instruction at
+a time if this flag is set.
+
+EIP, the Instruction Pointer: In x86 architecture, EIP, also known as the instruction pointer or
+program counter, is a register that contains the memory address of the next instruction to be
+executed for a program. EIP’s only purpose is to tell the processor what to do next.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+When you control EIP, you can control what is executed by the CPU, which is why attackers attempt
+to gain control of EIP through exploitation. Generally, attackers must have attack code in memory and
+then change EIP to point to that code to exploit a system.
+
+Simple Instructions: The simplest and most common instruction is mov, which is used to move data
+from one location to another. Operands surrounded by brackets are treated as memory references to
+data. For example, [ebx] references the data at the memory address EBX. Another instruction similar
+to mov is lea, which means “load effective address.” The format of the instruction is lea destination,
+source. The lea instruction is used to put a memory address into the destination. For example, lea
+eax, [ebx+8] will put EBX+8 into EAX. In contrast, mov eax, [ebx+8] loads the data at the memory
+address specified by EBX+8. Therefore, lea eax, [ebx+8] would be the same as mov eax, ebx+8;
+however, a mov instruction like that is invalid.
+The below image shows mov eax, [ebx+8] in action.
+Check practical malware analysis book for further study.
+Introduction to Cutter
+Cutter is a modern, powerful graphical user interface (GUI) built on top of the popular reverse engineering
+framework Radare2. It is designed to make the advanced capabilities of Radare2 more accessible through a
+clean, intuitive interface, allowing both beginners and experienced reverse engineers to analyze binaries
+more efficiently.
+There are also other tools like Ghidra and IDA freeware/pro for the same purposes so it is important to
+understand the differences between these 3 tools.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Overview of Tools
+Feature
+Cutter (Radare2 GUI)
+Ghidra
+IDA Pro
+Developer
+Radare2 team
+NSA
+Hex-Rays
+GUI Availability
+Yes
+Yes
+Yes
+Decompiler
+Yes (limited, via R2Dec or Ghidra
+plugin)
+Yes (Sleigh-based)
+Yes (Hex-Rays, paid plugin)
+Cost
+Free and open source
+Free and open source
+Paid (Free IDA Free with
+limitations)
+Plugin Support
+Yes (Python, C)
+Yes (Java, Python)
+Yes (IDAPython, IDC)
+Cross-Platform
+Yes
+Yes
+Windows (full); Linux/macOS
+limited
+Binary Support
+Broad (PE, ELF, Mach-O, etc.)
+Broad
+Broad
+Graph View
+Yes
+Yes
+Yes
+Scripting Support
+Strong (via r2pipe, Python, etc.)
+Moderate (PCode,
+Python)
+Strong (IDC, IDAPython)
+Ease of Use
+Medium (requires Radare2
+knowledge)
+Moderate to Easy
+Easy (mature UX, but steep
+learning)
+Community
+Support
+Moderate
+Growing rapidly
+Mature but partly commercial
+Cutter in Action
+Download Dropper.DownloadFromURL.exe.malz from source 1.
+Open the file in cutter and click on “Select”.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Use default options and click on “OK”.
+You will see the dashboard and it has a lot of familiar information like hashes, architecture etc. In left side, we
+have all the called functions that are in the program.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+So, when a program is written, there will be a central function called the main function. That's the function
+from where all other functions is run. Disassembler will identify where the main function is. if we double click
+on that, we can find where in the program, per the assembly instructions where the main function is located.
+There is search bar in function list, search for the main Function.
+You can see below, there are many options
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+First go to the Dashboard Option, it will give an overview of the file, covers many things like
+●
+Architecture of the File
+●
+Language use to make Malware
+●
+Hashes
+●
+Libraries
+●
+Analysis Info
+Now there is an option of Strings, as you already know what the features of Strings are in the Basic Static
+Analysis
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Then there is an option of Imports, which tells the API Calls.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Now we have an option of Disassembly, It helps you to convert the .exe file into Assembly language code, and
+you will know how it works by analyzing each point, memory registers and stacks.
+Now we have an option for Graphs, which helps us how the function calls are moving.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Like in the above image, you can see that if jne which means if one condition is true, it will move to the right
+and if false it move to the left!
+We need to analyze the suspicious calls, suspicious paths, Functions to find out which part of code act
+Malicious!
+At Last we have another option Decompiler, It helps to convert the Assembly language to close to the High
+level language, so anyone can convert the Assembly language to C++ or any other language easily.
+Now Analysis it and get the malicious code point out!
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+You can see that there is a function InternetOpenW, it is an API Call. Now you can see that there are some
+parameters that are pushed into the stack push 0, push 0 and then there is a file which means there is an file
+which downloaded from the internet
+If you want to see the High-level language code in it, go to the Decompiler And see these malicious things
+there, and convert it into the C++ code, to understand better.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+You can see in the above image, as there are many URLS, Paths, API CALLS. Just convert this code into any
+high-level language to understand better.
+★  Next thing we have this folder
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+First run both .exes and see that the output is same
+And we have a source code file Named as Helloworld.c which is written in C language, you can it on any
+software, like I open it in the Visual Studio Code
+Now open the Helloworld.exe file in the Cutter Tool To Analyze it:
+The first step is to check out the Architecture, Format, Type, Language used to make the .EXE file.
+The second step is to check out all Hashes.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Third Step is to check out Libraries.
+Then we have an option of strings with quick filter Feature, you can search any string there, like I search for
+Hello
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Right click on it and see where you want to see this String
+Now you can go to the New Hexdump, see what are the bytes that are there, you can change it as well.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Now we have an option
+To see the Assembly language code by seeing the Main() Function
+If we talk about how these Assembly language Code tells us about the Source Code of .exe File.
+Department of Cyber Security
+Haseeb Ahmed
+Malware Analysis Lab
+Then there is an option of Debug
+Press the button so you can see the option of Decompiler.
+So, this code is like the main code written in language C, so it helps you to get the source code of the .Exe File.
+This concludes lab 11.
