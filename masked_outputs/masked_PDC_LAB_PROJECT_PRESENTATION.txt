@@ -1,0 +1,338 @@
+SENTINEL AI
+Parallel & Distributed Document Security
+Processing Engine (PDD-SPE)
+Muneeba Asjad • Meerab Abid • Novera Zubair
+Presented by
+Submitted to: Mr. Qaiser Ali
+Department of Computer Science | December 2026
+AIR UNIVERSITY • KHARIAN CAMPUS
+PDC LAB PROJECT
+PROJECT
+OVERVIEW
+What is Sentinel AI?
+An intelligent document-security system that scans
+files, detects sensitive information, assesses risk,
+masks exposed values and creates security reports.
+Supported inputs
+PDF, DOCX and TXT documents. The workflow extracts
+text
+and
+analyzes
+it
+using
+detection,
+NLP
+and
+classification components.
+Page - 01
+A processing-engine design that divides independent
+document tasks among workers and provides a path
+toward parallel and distributed execution.
+PDC focus
+01 • INTRODUCTION
+Find sensitive data before it is shared or stored — then
+reduce exposure through masking, risk reporting and
+security controls.
+Core Idea
+Page - 02
+PROBLEM STATEMENT & MOTIVATION
+Historical data.
+Manual document inspection is slow and can be
+inconsistent.
+Sensitive values may remain hidden in large document
+collections.
+Sequential processing becomes a bottleneck as the
+number of files grows.
+Insecure storage or transfer can expose ************
+information.
+Organizations need a repeatable way to identify, assess
+and report document risk.
+Sentinel AI response
+Automate document inspection, classify
+findings, calculate risk, mask selected
+values + auditable reports. The PDC
+design supports scaling this workflow
+across multiple workers.
+02 • WHY THIS PROJECT
+PROJECT
+OBJECTIVES
+Page - 03
+03 • GOALS
+Read PDF, DOCX and TXT
+content.
+Mask selected values and limit
+unnecessary exposure.
+Identify identity numbers,
+emails, phones and
+credential-like strings.
+Generate structured
+JSON and PDF reports.
+Classify findings and
+calculate severity.
+Design task distribution,
+worker coordination and
+performance evaluation.
+01 Automated extraction
+04 Privacy protection
+02 Sensitive-data detection
+05 Security reporting
+03 Risk assessment
+06 PDC processing
+Page - 04
+END-TO-END SYSTEM ARCHITECTURE
+1 INPUT & VALIDATION
+04 • SYSTEM DESIGN
+2 TEXT EXTRACTION
+3 AI / NLP DETECTION
+4 CLASSIFICATION & RISK
+5 PROTECTION
+6 REPORTING
+Upload and validate PDF / DOCX / TXT
+Read document text and metadata
+Find sensitive entities and patterns
+Categorize findings and calculate severity
+Mask sensitive values; apply security workflow
+Generate JSON and PDF security reports
+DOCUMENT
+PROCESSING &
+AI DETECTION
+PIPELINE
+Overall methodology
+Page - 05
+05 • HOW IT WORKS
+Upload  (Select file)
+Extract  (Read text)
+Detect  (Patterns + NLP)
+Classify  (Assign category)
+Score  (Estimate risk)
+Mask  (Hide values)
+Report  (JSON / PDF)
+Detection combines rule-based patterns and NLP-assisted entity recognition. Risk assessment evaluates the
+findings, while masking and reporting help reviewers act on the results.
+→
+→
+→
+→
+→
+→
+DETECTION, CLASSIFICATION & RISK ANALYSIS
+Sensitive data examples
+• CNIC / identity-like numbers
+• Email addresses
+• Phone numbers
+• Credential-like strings
+• Other configured sensitive
+entities
+Analysis components
+• detector.py
+• classifier.py
+• nlp_recognition.py
+• data_classification.py
+• risk_assessment.py
+• advanced_security_analyzer.py
+Output of analysis
+• Detected finding and category
+• Risk score and severity
+• Confidence / NLP entities
+• Explanation and
+recommendations
+• Masked output for safer review
+Page - 06
+06 • INTELLIGENCE LAYER
+MASKING & SECURITY REPORTING
+Masking
+Selected sensitive values are replaced
+with protected representations. This
+allows reviewers to inspect findings
+without displaying the original
+************ value unnecessarily.
+Report generation
+ReportLab is used for PDF report
+generation, while JSON provides
+machine-readable output. Reports can
+include document details, findings, risk
+scores, masked values and
+recommendations.
+7Page - 07
+07 • OUTPUT PROTECTION
+JSON REPORT
+PDF REPORT
+MASKED VALUES
+Page - 08
+WHY PARALLEL & DISTRIBUTED COMPUTING?
+Sequential processing
+Documents are handled one after another. It is simple
+and provides a baseline, but total time generally
+increases as more documents are added.
+Parallel processing
+Independent document tasks can run concurrently on
+multiple workers. Results are collected and combined
+by a controller.
+08 • PDC CONCEPTS
+The goal: improve
+throughput while
+preserving output
+correctness and
+protecting shared
+state.
+Page - 10
+SEQUENTIAL PROCESSING MODEL
+09 • BASELINE
+Read document list
+Validate+Extract
+Detect+Classify
+Calculate Risk
+Mask+Generate Report
+Save result and move to next file
+→
+→
+→
+→
+→
+Work estimate:
+T(N) = O(N × C)
+N = number of documents
+C = average processing cost per document
+Page - 11
+PARALLEL PROCESSING MODEL
+10 • CONCURRENT EXECUTION
+Coordinator
+Creates and
+submits
+document
+tasks.
+Worker 1
+Processes an
+independent
+document task.
+Worker 2
+Processes an
+independent
+document task.
+Worker 3
+Processes an
+independent
+document task.
+Result collector
+Collects completed
+tasks, associates
+each result with its
+source file and
+handles task failures.
+Page - 12
+SYNCHRONIZATION & WORKER SAFETY
+Independent results
+Each worker should return its own structured result
+rather than modifying shared collections without
+coordination.
+Safe aggregation
+The main controller collects completed tasks and
+combines results in a controlled way.
+11 • COORDINATION
+Race-condition prevention
+Use locks or other synchronization where shared
+counters, lists or report files must be updated.
+Distributed processing design
+Page - 13
+10 • CONCURRENT EXECUTION
+Coordinator
+Receives batch
+• creates tasks
+• assigns work
+• tracks status
+WORKER NODE 1
+Processes assigned
+documents and returns
+structured results.
+WORKER NODE 2
+Processes assigned
+documents and returns
+structured results.
+WORKER NODE 3
+Processes assigned
+documents and returns
+structured results.
+Result collector
+Validates and
+combines worker
+outputs
+Page - 14
+SECURITY, INTEGRITY & CLOUD PROTECTION
+SHA-256 hashing
+Generates a file digest. Comparing hashes before and
+after transfer can help detect file changes. Hashing
+does not encrypt data.
+AES-GCM encryption
+Provides confidentiality and authenticated integrity
+for protected data. Encryption keys must be securely
+managed.
+11 • COORDINATION
+Cloud workflow
+AWS S3 is the target storage service; AWS KMS and
+Boto3 are identified for key management and Python
+integration.
+DETECTION, CLASSIFICATION & RISK ANALYSIS
+MUNEEBA ASJAD
+AI scanning & classification
+• Document reading
+• Sensitive-data detection
+• NLP recognition and classification
+•
+Risk
+assessment
+and
+explainability
+• Masking and report generation
+MEERAB ABID
+File security & cloud protection
+• SHA-256 hashing
+• File-integrity verification
+• Encryption workflow
+• Secure cloud-upload workflow
+• Confidentiality-focused handling
+NOVERA ZUBAIR
+•Worker management &
+coordination
+• Task distribution
+• Worker lifecycle
+• Synchronization
+• Result collection and integration
+• Distributed coordination design
+Page - 15
+06 • INTELLIGENCE LAYER
+TECHNOLOGY STACK & KEY MODULES
+Page - 16
+15 • IMPLEMENTATION
+Python 3.11
+PyMuPDF / python-docx
+NLP / scikit-learn
+ReportLab / JSON
+concurrent.futures / threading
+SHA-256 / AES-GCM
+AWS S3 / KMS / Boto3
+Main implementation language
+PDF and DOCX text extraction
+Entity recognition and classification support
+PDF and machine-readable reports
+Proposed concurrent worker execution
+Integrity and encryption workflow
+Target cloud-storage integration
+→
+→
+→
+→
+→
+→
+→
+CONCLUSION
+DETECT
+Identify sensitive information.
+PROTECT
+Mask values and report risks.
+Page - 17
+Classify findings and estimate risk.
+ASSESS
+16 • CLOSING
+Page - 18
+THANKYOU!
+ANY QUESTIONS?
